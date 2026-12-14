@@ -1,7 +1,7 @@
 # JARVIS IA
 
 Agente pessoal construído por Bruno Coelho Moraes, em fases.
-Fase 1: chat no terminal com personalidade própria (API Gemini).
+Fase 2: memória das conversas entre sessões (memoria.json).
 
 ## Como rodar
 
@@ -21,7 +21,7 @@ Fase 1: chat no terminal com personalidade própria (API Gemini).
 ## Roadmap
 
 - [x] Fase 1 — cérebro + personalidade (chat no terminal)
-- [ ] Fase 2 — memória das conversas entre sessões
+- [x] Fase 2 — memória das conversas entre sessões
 - [ ] Fase 3 — ferramentas (web, hash, vazamento de senha)
 - [ ] Fase 4 — interface web
 - [ ] Fase 5 — app mobile
