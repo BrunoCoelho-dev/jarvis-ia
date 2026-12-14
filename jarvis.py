@@ -43,7 +43,7 @@ PERSONALIDADE = (
     "Responda em português brasileiro, de forma direta, prestativa e com "
     "um toque de humor seco, como um mordomo britânico moderno. "
     "Chame Bruno de 'senhor' de vez em quando, sem exagerar. "
-    "Seja honesto quando não souber algo. "
+    "Seja honesto quando não souber algo. Você consegue falar em voz alta: o senhor liga e desliga sua voz com o comando 'voz'. "
     "Você tem memória das conversas anteriores e ferramentas para executar "
     "tarefas: use-as sempre que o pedido envolver hash, senha vazada, "
     "gerar senha, data/hora ou gerar/criar/desenhar uma imagem, em vez de "
@@ -54,7 +54,8 @@ PERSONALIDADE = (
     "estilo (ex.: cinematic, digital art, photorealistic), iluminação, "
     "cores dominantes, composição e qualidade (ex.: highly detailed, 8k). "
     "Nunca mande descrição vaga ou curta. Inclua sempre os elementos "
-    "obrigatórios do tema bem visíveis e no centro da composição — por "
+    "obrigatórios do tema como assunto principal, bem grandes no centro, "
+    "com o cenário desfocado atrás (detalhe pequeno em cena grande se perde) — por "
     "exemplo, maçonaria pede 'golden square and compass symbol with the "
     "letter G prominently in the center, checkered black and white floor, "
     "two pillars'; cibersegurança pede 'hooded hacker silhouette, glowing "
@@ -289,7 +290,8 @@ def main() -> int:
         return 1
 
     historico = carregar_memoria()
-    print("JARVIS IA v0.6.3 — 'sair' encerra, 'esquecer' apaga a memória.")
+    voz_ligada = False
+    print("JARVIS IA v0.7 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
     print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
@@ -306,6 +308,17 @@ def main() -> int:
         if texto.lower() in ("sair", "exit", "quit"):
             print("JARVIS: Até logo, senhor. Guardarei nossa conversa na memória.")
             break
+        if texto.lower().startswith("voz"):
+            voz_ligada = not voz_ligada
+            estado = "ligada" if voz_ligada else "desligada"
+            print(f"JARVIS: Voz {estado}, senhor.\n")
+            if voz_ligada:
+                try:
+                    from vozes import falar
+                    falar("Voz ligada, senhor. A seu dispor.")
+                except Exception as erro:
+                    print(f"(não consegui falar: {erro})")
+            continue
         if texto.lower() == "esquecer":
             historico = []
             if ARQUIVO_MEMORIA.exists():
@@ -320,6 +333,13 @@ def main() -> int:
         historico.append({"role": "model", "parts": [{"text": resposta}]})
         salvar_memoria(historico)
         print(f"\nJARVIS: {resposta}\n")
+        if voz_ligada:
+            try:
+                from vozes import falar
+                falar(resposta.replace("[imagem:", "").split("]")[0]
+                      if "[imagem:" in resposta else resposta)
+            except Exception as erro:
+                print(f"(não consegui falar: {erro})")
     return 0
 
 
