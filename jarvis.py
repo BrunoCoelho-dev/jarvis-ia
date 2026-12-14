@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v0.8 — pesquisa na web com fontes.
+"""JARVIS IA v0.9 — estilos prontos de imagem (dark dourado / dark vermelho).
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -65,7 +65,11 @@ PERSONALIDADE = (
     "letter G prominently in the center, checkered black and white floor, "
     "two pillars'; cibersegurança pede 'hooded hacker silhouette, glowing "
     "red circuit lines, dark background'. Se o senhor pedir imagem para "
-    "post/story/status, use formato vertical; para capa/banner, horizontal."
+    "post/story/status, use formato vertical; para capa/banner, horizontal. "
+    "Estilos prontos de imagem: se o tema for maçonaria, filosofia ou "
+    "motivacional escuro, use estilo 'dourado'; se for cibersegurança, "
+    "hacker ou tecnologia, use estilo 'vermelho'; nos outros casos, 'livre'. "
+    "O senhor também pode pedir o estilo pelo nome."
 )
 
 FERRAMENTAS = [{
@@ -120,6 +124,8 @@ FERRAMENTAS = [{
                                   "description": "Prompt profissional em inglês, detalhado"},
                     "formato": {"type": "STRING",
                                 "description": "quadrado (padrão), vertical ou horizontal"},
+                    "estilo": {"type": "STRING",
+                               "description": "dourado (dark dourado: maçonaria/filosofia), vermelho (dark vermelho: cibersegurança/hacker) ou livre (padrão)"},
                 },
                 "required": ["descricao"],
             },
@@ -178,7 +184,24 @@ def ferramenta_data_hora() -> str:
 _CHAVE_ATUAL = ""
 
 
-def ferramenta_gerar_imagem(descricao: str, formato: str = "quadrado") -> str:
+ESTILOS_IMAGEM = {
+    "dourado": (
+        ", dark dramatic background, glowing golden light, ancient temple "
+        "atmosphere, marble columns, cinematic chiaroscuro lighting, "
+        "gold and black color palette, epic and solemn mood, "
+        "highly detailed, 8k"
+    ),
+    "vermelho": (
+        ", dark background, glowing red neon circuit lines, digital matrix "
+        "particles, cyberpunk hacker atmosphere, red and black color "
+        "palette, dramatic rim lighting, highly detailed, 8k"
+    ),
+}
+
+
+def ferramenta_gerar_imagem(descricao: str, formato: str = "quadrado",
+                            estilo: str = "livre") -> str:
+    descricao = descricao + ESTILOS_IMAGEM.get((estilo or "livre").lower(), "")
     # 1) tenta o modelo de imagem do Gemini (cota gratuita bem limitada)
     corpo = {
         "contents": [{"parts": [{"text": descricao}]}],
@@ -199,22 +222,40 @@ def ferramenta_gerar_imagem(descricao: str, formato: str = "quadrado") -> str:
     from urllib.parse import quote
     tamanhos = {"vertical": (832, 1472), "horizontal": (1472, 832)}
     largura, altura = tamanhos.get(formato, (1024, 1024))
-    semente = secrets.randbelow(999999)
-    url = (f"https://image.pollinations.ai/prompt/{quote(descricao)}"
-           f"?width={largura}&height={altura}&model=flux&seed={semente}&nologo=true")
-    try:
-        resp = requests.get(url, timeout=180)
-        resp.raise_for_status()
-    except requests.RequestException as erro:
-        return f"Não consegui gerar a imagem (Gemini sem cota e plano B falhou): {erro}"
-    return _salvar_imagem(resp.content)
+    # o Pollinations às vezes devolve 402/429 (cota do momento):
+    # tenta o flux, depois o turbo, com sementes diferentes
+    ultimo_erro = ""
+    for modelo in ("flux", "turbo", "flux"):
+        semente = secrets.randbelow(999999)
+        url = (f"https://image.pollinations.ai/prompt/{quote(descricao)}"
+               f"?width={largura}&height={altura}&model={modelo}"
+               f"&seed={semente}&nologo=true")
+        try:
+            resp = requests.get(url, timeout=180)
+            resp.raise_for_status()
+            return _salvar_imagem(resp.content)
+        except requests.RequestException as erro:
+            ultimo_erro = str(erro)
+    return (f"Não consegui gerar a imagem agora (Gemini sem cota e o "
+            f"plano B recusou 3 vezes: {ultimo_erro}). "
+            f"Tente de novo em alguns minutos.")
 
 
 def _salvar_imagem(dados: bytes) -> str:
     pasta = BASE_DIR / "imagens"
     pasta.mkdir(exist_ok=True)
     nome = datetime.now().strftime("img-%Y%m%d-%H%M%S.png")
-    (pasta / nome).write_bytes(dados)
+    # o Pollinations carimba "pollinations.ai" no canto inferior direito;
+    # corta a faixa de baixo (8% da altura) para tirar a marca
+    try:
+        import io
+        from PIL import Image
+        img = Image.open(io.BytesIO(dados)).convert("RGB")
+        largura, altura = img.size
+        img = img.crop((0, 0, largura, int(altura * 0.92)))
+        img.save(pasta / nome, "PNG")
+    except Exception:
+        (pasta / nome).write_bytes(dados)
     return f"[imagem:imagens/{nome}]"
 
 
@@ -378,7 +419,7 @@ def main() -> int:
 
     historico = carregar_memoria()
     voz_ligada = False
-    print("JARVIS IA v0.8 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
+    print("JARVIS IA v0.9 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
     print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
