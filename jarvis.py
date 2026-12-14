@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v1.5 — trabalha em etapas em tarefas grandes.
+"""JARVIS IA v1.6 — lembretes agendados.
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -252,6 +252,23 @@ FERRAMENTAS = [{
                 },
                 "required": ["etapa", "total", "descricao"],
             },
+        },
+        {
+            "name": "criar_lembrete",
+            "description": "Agenda um lembrete para o senhor em data e hora específicas.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "texto": {"type": "STRING", "description": "O que lembrar"},
+                    "quando": {"type": "STRING", "description": "Data e hora no formato AAAA-MM-DD HH:MM"},
+                },
+                "required": ["texto", "quando"],
+            },
+        },
+        {
+            "name": "listar_lembretes",
+            "description": "Lista os lembretes agendados que ainda não dispararam.",
+            "parameters": {"type": "OBJECT", "properties": {}},
         },
     ]
 }]
@@ -598,6 +615,69 @@ def ferramenta_registrar_etapa(etapa: int, total: int, descricao: str) -> str:
     return f"[etapa {etapa}/{total}] {descricao}"
 
 
+# ---------- lembretes agendados ----------
+
+ARQUIVO_LEMBRETES = BASE_DIR / "lembretes.json"
+
+
+def carregar_lembretes() -> list:
+    if ARQUIVO_LEMBRETES.exists():
+        try:
+            dados = json.loads(ARQUIVO_LEMBRETES.read_text(encoding="utf-8"))
+            if isinstance(dados, list):
+                return dados
+        except (json.JSONDecodeError, OSError):
+            pass
+    return []
+
+
+def _salvar_lembretes(lembretes: list) -> None:
+    ARQUIVO_LEMBRETES.write_text(
+        json.dumps(lembretes, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def ferramenta_criar_lembrete(texto: str, quando: str) -> str:
+    try:
+        momento = datetime.strptime(quando.strip(), "%Y-%m-%d %H:%M")
+    except ValueError:
+        return "Não entendi a data, senhor. Use o formato AAAA-MM-DD HH:MM."
+    lembretes = carregar_lembretes()
+    lembretes.append({"texto": texto.strip(),
+                      "quando": momento.strftime("%Y-%m-%d %H:%M"),
+                      "avisado": False})
+    _salvar_lembretes(lembretes)
+    return (f"Lembrete agendado, senhor: '{texto.strip()}' em "
+            f"{momento.strftime('%d/%m/%Y às %H:%M')}.")
+
+
+def ferramenta_listar_lembretes() -> str:
+    pendentes = [l for l in carregar_lembretes() if not l.get("avisado")]
+    if not pendentes:
+        return "Nenhum lembrete pendente, senhor."
+    linhas = [f"- {l['quando']}: {l['texto']}" for l in pendentes]
+    return "Lembretes pendentes:\n" + "\n".join(linhas)
+
+
+def lembretes_devidos() -> list:
+    """Lembretes vencidos e ainda não avisados; marca como avisados."""
+    agora = datetime.now()
+    lembretes = carregar_lembretes()
+    devidos = []
+    for lembrete in lembretes:
+        if lembrete.get("avisado"):
+            continue
+        try:
+            momento = datetime.strptime(lembrete["quando"], "%Y-%m-%d %H:%M")
+        except (ValueError, KeyError):
+            continue
+        if momento <= agora:
+            lembrete["avisado"] = True
+            devidos.append(lembrete["texto"])
+    if devidos:
+        _salvar_lembretes(lembretes)
+    return devidos
+
+
 EXECUTORES = {
     "calcular_hash": ferramenta_calcular_hash,
     "verificar_senha_vazada": ferramenta_verificar_senha_vazada,
@@ -613,6 +693,8 @@ EXECUTORES = {
     "lembrar": ferramenta_lembrar,
     "esquecer_fato": ferramenta_esquecer_fato,
     "registrar_etapa": ferramenta_registrar_etapa,
+    "criar_lembrete": ferramenta_criar_lembrete,
+    "listar_lembretes": ferramenta_listar_lembretes,
 }
 
 
@@ -712,7 +794,7 @@ def main() -> int:
 
     historico = carregar_memoria()
     voz_ligada = False
-    print("JARVIS IA v1.5 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
+    print("JARVIS IA v1.6 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
     print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web, abrir programas, arquivos e PDF.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
