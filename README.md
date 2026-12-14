@@ -1,7 +1,7 @@
 # JARVIS IA
 
 Agente pessoal construído por Bruno Coelho Moraes, em fases.
-Fase 3: ferramentas — hash, senha vazada (HIBP), gerar senha, data/hora.
+Fase 4: interface web (Flask) em http://localhost:5000 — rode python3 web.py.
 
 ## Como rodar
 
@@ -23,5 +23,5 @@ Fase 3: ferramentas — hash, senha vazada (HIBP), gerar senha, data/hora.
 - [x] Fase 1 — cérebro + personalidade (chat no terminal)
 - [x] Fase 2 — memória das conversas entre sessões
 - [x] Fase 3 — ferramentas (web, hash, vazamento de senha)
-- [ ] Fase 4 — interface web
+- [x] Fase 4 — interface web
 - [ ] Fase 5 — app mobile
