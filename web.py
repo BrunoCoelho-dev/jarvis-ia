@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v1.0 — interface gráfica estilo painel.
+"""JARVIS IA v1.3 — interface painel + enxerga foto/print.
 
 Uso:
     python3 web.py
@@ -102,6 +102,9 @@ PAGINA = r"""<!DOCTYPE html>
   button.enviar { background: #37c8f5; color: #04222f; border: none; font-weight: 700;
                   width: 42px; height: 42px; border-radius: 50%; cursor: pointer; font-size: 18px; }
   button.enviar:disabled { opacity: .5; cursor: wait; }
+  #anexar { background: none; border: none; color: #9fdcff; font-size: 19px;
+         cursor: pointer; padding: 6px; }
+  #anexar.com-foto { color: #3ddc84; }
   #mic { background: none; border: none; color: #9fdcff; font-size: 19px;
          cursor: pointer; padding: 6px; }
   #mic.gravando { color: #ff5252; animation: pulsar 1s infinite; }
@@ -112,7 +115,7 @@ PAGINA = r"""<!DOCTYPE html>
 <aside>
   <div class="logo">
     <div class="reator" id="reator"></div>
-    <div><h1>JARVIS</h1><span><span class="online">●</span> online · v1.0</span></div>
+    <div><h1>JARVIS</h1><span><span class="online">●</span> online · v1.3</span></div>
   </div>
   <nav class="menu">
     <button id="nova">✏️ Nova conversa</button>
@@ -135,6 +138,8 @@ PAGINA = r"""<!DOCTYPE html>
   <div id="chat"></div>
   <div class="caixa">
     <form id="form">
+      <button type="button" id="anexar" title="Mandar foto ou print">📎</button>
+      <input type="file" id="arquivo" accept="image/*" hidden>
       <input id="texto" placeholder="Atribua uma tarefa ao JARVIS, senhor..." autocomplete="off" autofocus>
       <button type="button" id="mic" title="Falar com o JARVIS">🎤</button>
       <button class="enviar" id="enviar" title="Enviar">↑</button>
@@ -149,6 +154,7 @@ const enviar = document.getElementById('enviar');
 const reator = document.getElementById('reator');
 let vozLigada = false;
 let comecou = false;
+let fotoPendente = null;  // {mime, dados, url}
 
 function escapar(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -227,7 +233,16 @@ function falar(msg) {
   speechSynthesis.speak(u);
 }
 async function mandar(msg) {
-  bolha('eu', msg);
+  const foto = fotoPendente;
+  fotoPendente = null;
+  document.getElementById('anexar').classList.remove('com-foto');
+  texto.placeholder = 'Atribua uma tarefa ao JARVIS, senhor...';
+  const minha = bolha('eu', msg || '(foto enviada)');
+  if (foto) {
+    const img = document.createElement('img');
+    img.src = foto.url;
+    minha.appendChild(img);
+  }
   enviar.disabled = true;
   reator.classList.add('pensando');
   const pensando = bolha('jarvis', '');
@@ -238,7 +253,7 @@ async function mandar(msg) {
   try {
     const r = await fetch('/api/chat', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({mensagem: msg})
+      body: JSON.stringify({mensagem: msg, imagem: foto ? {mime: foto.mime, dados: foto.dados} : null})
     });
     const d = await r.json();
     pontos.remove();
@@ -260,7 +275,7 @@ fetch('/api/historico').then(r => r.json()).then(h => {
 form.addEventListener('submit', e => {
   e.preventDefault();
   const msg = texto.value.trim();
-  if (!msg) return;
+  if (!msg && !fotoPendente) return;
   texto.value = '';
   mandar(msg);
 });
@@ -282,6 +297,21 @@ async function limpar(msg) {
 document.getElementById('nova').addEventListener('click', () => limpar());
 document.getElementById('esquecer').addEventListener('click', () =>
   limpar('Memória apagada, senhor. Começamos do zero.'));
+const arquivo = document.getElementById('arquivo');
+document.getElementById('anexar').addEventListener('click', () => arquivo.click());
+arquivo.addEventListener('change', () => {
+  const f = arquivo.files[0];
+  if (!f) return;
+  const leitor = new FileReader();
+  leitor.onload = () => {
+    fotoPendente = {mime: f.type, dados: leitor.result.split(',')[1], url: leitor.result};
+    document.getElementById('anexar').classList.add('com-foto');
+    texto.placeholder = 'Foto anexada — pergunte algo sobre ela, senhor...';
+    texto.focus();
+  };
+  leitor.readAsDataURL(f);
+  arquivo.value = '';
+});
 const mic = document.getElementById('mic');
 const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!Reconhecimento) {
@@ -320,14 +350,17 @@ def api_historico():
 
 @app.route("/api/chat", methods=["POST"])
 def api_chat():
-    mensagem = (request.get_json(silent=True) or {}).get("mensagem", "").strip()
-    if not mensagem:
+    dados = request.get_json(silent=True) or {}
+    mensagem = dados.get("mensagem", "").strip()
+    img = dados.get("imagem") or {}
+    imagem = (img.get("mime", "image/png"), img["dados"]) if img.get("dados") else None
+    if not mensagem and not imagem:
         return jsonify({"resposta": "[mensagem vazia]"})
     try:
-        resposta = jarvis.conversar(CHAVE, historico, mensagem)
+        resposta = jarvis.conversar(CHAVE, historico, mensagem, imagem)
     except RuntimeError as erro:
         resposta = str(erro)
-    historico.append({"role": "user", "parts": [{"text": mensagem}]})
+    historico.append({"role": "user", "parts": [{"text": mensagem or "(foto enviada)"}]})
     historico.append({"role": "model", "parts": [{"text": resposta}]})
     jarvis.salvar_memoria(historico)
     return jsonify({"resposta": resposta})

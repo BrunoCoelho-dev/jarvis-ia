@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v1.2 — memória própria de longo prazo (fatos.json).
+"""JARVIS IA v1.3 — enxerga foto/print que o senhor mandar.
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -639,11 +639,18 @@ def chamar_modelo(chave: str, conteudos: list) -> dict:
     return resp.json()
 
 
-def conversar(chave: str, historico: list, texto: str) -> str:
-    """Manda a mensagem, executa ferramentas se o JARVIS pedir, devolve a resposta."""
+def conversar(chave: str, historico: list, texto: str,
+              imagem: tuple | None = None) -> str:
+    """Manda a mensagem (com foto opcional), executa ferramentas, devolve a resposta.
+
+    imagem = (mime_type, base64) — o Gemini enxerga a foto/print.
+    """
     global _CHAVE_ATUAL
     _CHAVE_ATUAL = chave
-    conteudos = historico + [{"role": "user", "parts": [{"text": texto}]}]
+    partes = [{"text": texto or "O que você vê nesta imagem, senhor?"}]
+    if imagem:
+        partes.append({"inlineData": {"mimeType": imagem[0], "data": imagem[1]}})
+    conteudos = historico + [{"role": "user", "parts": partes}]
     for _ in range(5):  # no máximo 5 rodadas de ferramenta por mensagem
         dados = chamar_modelo(chave, conteudos)
         try:
@@ -677,7 +684,7 @@ def main() -> int:
 
     historico = carregar_memoria()
     voz_ligada = False
-    print("JARVIS IA v1.2 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
+    print("JARVIS IA v1.3 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
     print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web, abrir programas, arquivos e PDF.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
