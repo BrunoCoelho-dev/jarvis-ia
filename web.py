@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v0.9 — interface web melhorada.
+"""JARVIS IA v1.0 — interface gráfica estilo painel.
 
 Uso:
     python3 web.py
@@ -26,88 +26,121 @@ PAGINA = r"""<!DOCTYPE html>
 <title>JARVIS IA</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: radial-gradient(1200px 600px at 50% -10%, #0a2038 0%, #050a12 60%);
-         color: #d7e6f5; font-family: 'Segoe UI', system-ui, sans-serif;
-         display: flex; flex-direction: column; height: 100vh; }
-  header { display: flex; align-items: center; gap: 14px; padding: 14px 20px;
-           border-bottom: 1px solid #12314d; background: rgba(7,17,32,.85);
-           backdrop-filter: blur(6px); }
-  .reator { width: 46px; height: 46px; border-radius: 50%; flex: none;
+  body { background: #0b0e13; color: #e8ecf1; font-family: 'Segoe UI', system-ui, sans-serif;
+         display: flex; height: 100vh; overflow: hidden; }
+  /* ---------- barra lateral ---------- */
+  aside { width: 250px; flex: none; background: #0e1219; border-right: 1px solid #1b2230;
+          display: flex; flex-direction: column; padding: 18px 14px; gap: 4px; }
+  .logo { display: flex; align-items: center; gap: 11px; padding: 2px 8px 16px; }
+  .reator { width: 34px; height: 34px; border-radius: 50%; flex: none;
             border: 3px solid #37c8f5;
-            box-shadow: 0 0 18px #37c8f5, inset 0 0 12px #37c8f5;
+            box-shadow: 0 0 14px #37c8f5, inset 0 0 10px #37c8f5;
             background: radial-gradient(circle, #e8fbff 0 20%, #37c8f5 38%, transparent 62%);
             animation: pulsar 2.6s ease-in-out infinite; }
   .reator.pensando { animation-duration: .7s; }
   @keyframes pulsar {
-    0%,100% { box-shadow: 0 0 12px #37c8f5, inset 0 0 8px #37c8f5; transform: scale(1); }
-    50% { box-shadow: 0 0 30px #37c8f5, inset 0 0 16px #37c8f5; transform: scale(1.06); }
+    0%,100% { box-shadow: 0 0 10px #37c8f5, inset 0 0 7px #37c8f5; transform: scale(1); }
+    50% { box-shadow: 0 0 24px #37c8f5, inset 0 0 14px #37c8f5; transform: scale(1.07); }
   }
-  header h1 { font-size: 21px; letter-spacing: 5px; color: #9fdcff; }
-  header span { font-size: 12px; color: #5f86a3; letter-spacing: 1px; }
+  .logo h1 { font-size: 17px; letter-spacing: 3px; color: #e8ecf1; }
+  .logo span { font-size: 11px; color: #7d8aa0; }
   .online { color: #3ddc84; }
-  .botoes { margin-left: auto; display: flex; gap: 8px; }
-  .botoes button { background: none; border: 1px solid #12314d; color: #5f86a3;
-              padding: 7px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
-  .botoes button:hover, .botoes button.ativo { color: #9fdcff; border-color: #37c8f5; }
-  #chat { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px;
-          max-width: 860px; width: 100%; margin: 0 auto; }
+  .menu button { display: flex; align-items: center; gap: 11px; width: 100%;
+                 background: none; border: none; color: #c6d0de; text-align: left;
+                 padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 14.5px; }
+  .menu button:hover { background: #161d2a; color: #fff; }
+  .menu .rotulo { font-size: 11px; letter-spacing: 1.5px; color: #5d6b82;
+                  padding: 16px 12px 6px; text-transform: uppercase; }
+  .rodape { margin-top: auto; border-top: 1px solid #1b2230; padding-top: 14px;
+            display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: #37c8f5;
+            color: #04222f; font-weight: 800; display: flex; align-items: center;
+            justify-content: center; font-size: 15px; }
+  .rodape div b { display: block; font-size: 13.5px; }
+  .rodape div span { font-size: 11.5px; color: #7d8aa0; }
+  /* ---------- área principal ---------- */
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #chat { flex: 1; overflow-y: auto; padding: 26px 20px; display: flex;
+          flex-direction: column; gap: 14px; max-width: 840px; width: 100%; margin: 0 auto; }
+  .boasvindas { text-align: center; margin: auto 0; }
+  .boasvindas h2 { font-size: 34px; font-weight: 600; margin-bottom: 8px; }
+  .boasvindas p { color: #7d8aa0; margin-bottom: 30px; }
+  .cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+             gap: 12px; text-align: left; }
+  .cartao { background: #121926; border: 1px solid #1f2939; border-radius: 16px;
+            padding: 18px 16px; cursor: pointer; min-height: 118px;
+            display: flex; flex-direction: column; justify-content: space-between;
+            transition: border-color .15s, transform .15s; }
+  .cartao:hover { border-color: #37c8f5; transform: translateY(-2px); }
+  .cartao .icone { font-size: 24px; }
+  .cartao b { font-size: 14.5px; font-weight: 600; }
   .bolha { max-width: 80%; padding: 13px 17px; border-radius: 16px; line-height: 1.55;
            white-space: pre-wrap; word-wrap: break-word; font-size: 15.5px;
            animation: surgir .25s ease-out; }
   @keyframes surgir { from { opacity: 0; transform: translateY(6px); } }
-  .eu { align-self: flex-end; background: linear-gradient(135deg, #0d4a73, #0d3a5c);
-        border-bottom-right-radius: 4px; }
-  .jarvis { align-self: flex-start; background: rgba(10,26,44,.9); border: 1px solid #12314d;
+  .eu { align-self: flex-end; background: #1d2a3f; border-bottom-right-radius: 4px; }
+  .jarvis { align-self: flex-start; background: #121926; border: 1px solid #1f2939;
             border-bottom-left-radius: 4px; }
-  .jarvis b.titulo { color: #37c8f5; display: block; font-size: 11px; letter-spacing: 2px; margin-bottom: 4px; }
+  .jarvis b.titulo { color: #37c8f5; display: block; font-size: 11px;
+                     letter-spacing: 2px; margin-bottom: 4px; }
   .bolha a { color: #6fd3ff; }
   .bolha img { max-width: 100%; border-radius: 12px; margin-top: 8px; display: block;
-               border: 1px solid #12314d; }
+               border: 1px solid #1f2939; }
   .baixar { display: inline-block; margin-top: 6px; font-size: 13px; }
   .pontos span { display: inline-block; width: 7px; height: 7px; margin-right: 4px;
                  border-radius: 50%; background: #37c8f5; animation: pular 1s infinite; }
   .pontos span:nth-child(2) { animation-delay: .15s; }
   .pontos span:nth-child(3) { animation-delay: .3s; }
-  @keyframes pular { 0%,100% { transform: translateY(0); opacity:.4; } 50% { transform: translateY(-5px); opacity:1; } }
-  #atalhos { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 20px 10px;
-             max-width: 860px; width: 100%; margin: 0 auto; }
-  #atalhos button { background: rgba(10,26,44,.9); border: 1px solid #12314d; color: #9fdcff;
-                    padding: 7px 13px; border-radius: 999px; cursor: pointer; font-size: 13px; }
-  #atalhos button:hover { border-color: #37c8f5; }
-  form { display: flex; gap: 10px; padding: 14px 20px 18px; border-top: 1px solid #12314d;
-         background: rgba(7,17,32,.85); max-width: 860px; width: 100%; margin: 0 auto; }
-  input { flex: 1; background: #0a1a2c; border: 1px solid #12314d; color: #d7e6f5;
-          padding: 14px 16px; border-radius: 12px; font-size: 16px; outline: none; }
-  input:focus { border-color: #37c8f5; box-shadow: 0 0 0 3px rgba(55,200,245,.15); }
+  @keyframes pular { 0%,100% { transform: translateY(0); opacity:.4; }
+                     50% { transform: translateY(-5px); opacity:1; } }
+  .caixa { max-width: 840px; width: 100%; margin: 0 auto; padding: 0 20px 22px; }
+  form { display: flex; gap: 10px; align-items: center; background: #121926;
+         border: 1px solid #263248; border-radius: 18px; padding: 8px 8px 8px 18px; }
+  form:focus-within { border-color: #37c8f5; box-shadow: 0 0 0 3px rgba(55,200,245,.14); }
+  input { flex: 1; background: none; border: none; color: #e8ecf1;
+          font-size: 16px; outline: none; padding: 10px 0; }
   button.enviar { background: #37c8f5; color: #04222f; border: none; font-weight: 700;
-                  padding: 0 24px; border-radius: 12px; cursor: pointer; font-size: 15px; }
+                  width: 42px; height: 42px; border-radius: 50%; cursor: pointer; font-size: 18px; }
   button.enviar:disabled { opacity: .5; cursor: wait; }
-  #mic { background: #0a1a2c; border: 1px solid #12314d; color: #9fdcff; font-size: 18px;
-         padding: 0 16px; border-radius: 12px; cursor: pointer; }
-  #mic.gravando { border-color: #ff5252; color: #ff5252; animation: pulsar 1s infinite; }
+  #mic { background: none; border: none; color: #9fdcff; font-size: 19px;
+         cursor: pointer; padding: 6px; }
+  #mic.gravando { color: #ff5252; animation: pulsar 1s infinite; }
+  @media (max-width: 720px) { aside { display: none; } .boasvindas h2 { font-size: 26px; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="reator" id="reator"></div>
-  <div><h1>JARVIS</h1><span><span class="online">●</span> online · assistente pessoal · v0.9</span></div>
-  <div class="botoes">
-    <button id="voz" title="Ligar/desligar a voz do JARVIS">🔇 voz</button>
-    <button id="esquecer" title="Apagar a memória">esquecer</button>
+<aside>
+  <div class="logo">
+    <div class="reator" id="reator"></div>
+    <div><h1>JARVIS</h1><span><span class="online">●</span> online · v1.0</span></div>
   </div>
-</header>
-<div id="chat"></div>
-<div id="atalhos">
-  <button data-msg="Quais as notícias de última hora sobre ataques cibernéticos?">📰 notícias cyber</button>
-  <button data-msg="Gera uma imagem de um símbolo maçônico no estilo dourado, vertical">✨ imagem dourada</button>
-  <button data-msg="Gera uma imagem de um hacker no estilo vermelho, vertical">🔴 imagem vermelha</button>
-  <button data-msg="Gera uma senha forte de 20 caracteres">🔐 gerar senha</button>
-</div>
-<form id="form">
-  <button type="button" id="mic" title="Falar com o JARVIS">🎤</button>
-  <input id="texto" placeholder="Fale com o JARVIS, senhor..." autocomplete="off" autofocus>
-  <button class="enviar" id="enviar">Enviar</button>
-</form>
+  <nav class="menu">
+    <button id="nova">✏️ Nova conversa</button>
+    <button id="voz">🔇 Voz desligada</button>
+    <div class="rotulo">Ferramentas</div>
+    <button data-msg="Quais as notícias de última hora sobre ataques cibernéticos?">📰 Notícias cyber</button>
+    <button data-msg="Gera uma imagem de um símbolo maçônico no estilo dourado, vertical">✨ Imagem dourada</button>
+    <button data-msg="Gera uma imagem de um hacker no estilo vermelho, vertical">🔴 Imagem vermelha</button>
+    <button data-msg="Gera uma senha forte de 20 caracteres">🔐 Gerar senha</button>
+    <button data-msg="Que horas são agora?">🕐 Data e hora</button>
+    <div class="rotulo">Memória</div>
+    <button id="esquecer">🧹 Esquecer tudo</button>
+  </nav>
+  <div class="rodape">
+    <div class="avatar">B</div>
+    <div><b>Bruno Moraes</b><span>criador do JARVIS</span></div>
+  </div>
+</aside>
+<main>
+  <div id="chat"></div>
+  <div class="caixa">
+    <form id="form">
+      <input id="texto" placeholder="Atribua uma tarefa ao JARVIS, senhor..." autocomplete="off" autofocus>
+      <button type="button" id="mic" title="Falar com o JARVIS">🎤</button>
+      <button class="enviar" id="enviar" title="Enviar">↑</button>
+    </form>
+  </div>
+</main>
 <script>
 const chat = document.getElementById('chat');
 const form = document.getElementById('form');
@@ -115,12 +148,12 @@ const texto = document.getElementById('texto');
 const enviar = document.getElementById('enviar');
 const reator = document.getElementById('reator');
 let vozLigada = false;
+let comecou = false;
 
 function escapar(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 function formatar(s) {
-  // links markdown [texto](url), urls soltas e **negrito**
   s = escapar(s);
   s = s.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,
                 '<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -130,8 +163,7 @@ function formatar(s) {
   return s;
 }
 function preencher(d, msg) {
-  const partes = msg.split(/(\[imagem:[^\]]+\])/);
-  partes.forEach(p => {
+  msg.split(/(\[imagem:[^\]]+\])/).forEach(p => {
     const m = p.match(/^\[imagem:(imagens\/[\w.\-]+)\]$/);
     if (m) {
       const img = document.createElement('img');
@@ -148,7 +180,28 @@ function preencher(d, msg) {
     }
   });
 }
+function boasVindas() {
+  const d = document.createElement('div');
+  d.className = 'boasvindas';
+  d.id = 'boasvindas';
+  d.innerHTML = '<h2>O que posso fazer por você, senhor?</h2>' +
+    '<p>Pesquise, gere imagens, verifique senhas — ou só converse.</p>' +
+    '<div class="cartoes">' +
+    '<div class="cartao" data-msg="Quais as notícias de última hora sobre ataques cibernéticos?"><span class="icone">📰</span><b>Notícias cyber de última hora</b></div>' +
+    '<div class="cartao" data-msg="Gera uma imagem de um símbolo maçônico no estilo dourado, vertical"><span class="icone">✨</span><b>Criar imagem dark dourada</b></div>' +
+    '<div class="cartao" data-msg="Gera uma imagem de um hacker no estilo vermelho, vertical"><span class="icone">🔴</span><b>Criar imagem dark vermelha</b></div>' +
+    '<div class="cartao" data-msg="Gera uma senha forte de 20 caracteres"><span class="icone">🔐</span><b>Gerar senha forte</b></div>' +
+    '</div>';
+  chat.appendChild(d);
+  d.querySelectorAll('.cartao').forEach(c =>
+    c.addEventListener('click', () => mandar(c.dataset.msg)));
+}
 function bolha(quem, msg) {
+  if (!comecou) {
+    comecou = true;
+    const bv = document.getElementById('boasvindas');
+    if (bv) bv.remove();
+  }
   const d = document.createElement('div');
   d.className = 'bolha ' + quem;
   if (quem === 'jarvis') {
@@ -201,7 +254,7 @@ async function mandar(msg) {
   chat.scrollTop = chat.scrollHeight;
 }
 fetch('/api/historico').then(r => r.json()).then(h => {
-  if (!h.length) bolha('jarvis', 'Boa noite, senhor. Sistemas online. Como posso ser útil?');
+  if (!h.length) boasVindas();
   h.forEach(m => bolha(m.role === 'user' ? 'eu' : 'jarvis', m.texto));
 });
 form.addEventListener('submit', e => {
@@ -211,15 +264,24 @@ form.addEventListener('submit', e => {
   texto.value = '';
   mandar(msg);
 });
-document.querySelectorAll('#atalhos button').forEach(b =>
+document.querySelectorAll('.menu button[data-msg]').forEach(b =>
   b.addEventListener('click', () => mandar(b.dataset.msg)));
 document.getElementById('voz').addEventListener('click', function() {
   vozLigada = !vozLigada;
-  this.textContent = vozLigada ? '🔊 voz' : '🔇 voz';
-  this.classList.toggle('ativo', vozLigada);
+  this.textContent = vozLigada ? '🔊 Voz ligada' : '🔇 Voz desligada';
   if (vozLigada) falar('Voz ligada, senhor. A seu dispor.');
   else speechSynthesis.cancel();
 });
+async function limpar(msg) {
+  await fetch('/api/esquecer', {method: 'POST'});
+  chat.innerHTML = '';
+  comecou = false;
+  boasVindas();
+  if (msg) bolha('jarvis', msg);
+}
+document.getElementById('nova').addEventListener('click', () => limpar());
+document.getElementById('esquecer').addEventListener('click', () =>
+  limpar('Memória apagada, senhor. Começamos do zero.'));
 const mic = document.getElementById('mic');
 const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!Reconhecimento) {
@@ -228,11 +290,8 @@ if (!Reconhecimento) {
   const rec = new Reconhecimento();
   rec.lang = 'pt-BR';
   rec.onresult = e => {
-    const dito = e.results[0][0].transcript;
-    texto.value = dito;
     mic.classList.remove('gravando');
-    mandar(dito);
-    texto.value = '';
+    mandar(e.results[0][0].transcript);
   };
   rec.onend = () => mic.classList.remove('gravando');
   mic.addEventListener('click', () => {
@@ -240,14 +299,10 @@ if (!Reconhecimento) {
     rec.start();
   });
 }
-document.getElementById('esquecer').addEventListener('click', async () => {
-  await fetch('/api/esquecer', {method: 'POST'});
-  chat.innerHTML = '';
-  bolha('jarvis', 'Memória apagada, senhor. Começamos do zero.');
-});
 </script>
 </body>
-</html>"""
+</html>
+"""
 
 
 @app.route("/")

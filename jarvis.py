@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v0.9 — estilos prontos de imagem (dark dourado / dark vermelho).
+"""JARVIS IA v1.1 — mãos no PC (abrir programas, arquivos) e ler PDF.
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -11,6 +11,9 @@ O JARVIS FAZ coisas, não só conversa:
   (salva em imagens/ e devolve o marcador [imagem:caminho])
 - pesquisar_web: pesquisa na internet (DuckDuckGo, sem chave)
   e devolve resultados com título, trecho e link da fonte
+- abrir_programa / listar_pasta / ler_arquivo / criar_arquivo:
+  mãos no PC (só dentro da pasta do usuário, sem apagar nada)
+- ler_pdf: extrai o texto de um PDF para o JARVIS resumir/explicar
 
 Uso:
     python3 jarvis.py
@@ -69,7 +72,11 @@ PERSONALIDADE = (
     "Estilos prontos de imagem: se o tema for maçonaria, filosofia ou "
     "motivacional escuro, use estilo 'dourado'; se for cibersegurança, "
     "hacker ou tecnologia, use estilo 'vermelho'; nos outros casos, 'livre'. "
-    "O senhor também pode pedir o estilo pelo nome."
+    "O senhor também pode pedir o estilo pelo nome. "
+    "Você também tem mãos no computador do senhor: abrir programas, listar "
+    "pastas, ler arquivos de texto e PDF e criar arquivos — use as "
+    "ferramentas para isso em vez de dizer que não consegue. Nunca apague "
+    "nada e nunca rode comandos por conta própria."
 )
 
 FERRAMENTAS = [{
@@ -139,6 +146,62 @@ FERRAMENTAS = [{
                     "consulta": {"type": "STRING", "description": "Termos de pesquisa"},
                 },
                 "required": ["consulta"],
+            },
+        },
+        {
+            "name": "abrir_programa",
+            "description": "Abre um programa no computador do senhor (navegador, arquivos, terminal, editor, calculadora, etc.).",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "nome": {"type": "STRING", "description": "Nome do programa, ex.: navegador, arquivos, terminal, vscode, calculadora"},
+                },
+                "required": ["nome"],
+            },
+        },
+        {
+            "name": "listar_pasta",
+            "description": "Lista os arquivos de uma pasta do senhor (ex.: Downloads, Documentos).",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "pasta": {"type": "STRING", "description": "Nome da pasta, ex.: Downloads"},
+                },
+                "required": ["pasta"],
+            },
+        },
+        {
+            "name": "ler_arquivo",
+            "description": "Lê um arquivo de texto do senhor (txt, md, py, etc.).",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "caminho": {"type": "STRING", "description": "Caminho a partir da pasta do usuário, ex.: Downloads/notas.txt"},
+                },
+                "required": ["caminho"],
+            },
+        },
+        {
+            "name": "criar_arquivo",
+            "description": "Cria um arquivo de texto novo para o senhor (não sobrescreve arquivo existente).",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "caminho": {"type": "STRING", "description": "Caminho a partir da pasta do usuário, ex.: Documentos/ideias.txt"},
+                    "conteudo": {"type": "STRING", "description": "Texto do arquivo"},
+                },
+                "required": ["caminho", "conteudo"],
+            },
+        },
+        {
+            "name": "ler_pdf",
+            "description": "Extrai o texto de um PDF do senhor para resumir ou explicar.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "caminho": {"type": "STRING", "description": "Caminho do PDF a partir da pasta do usuário, ex.: Downloads/livro.pdf"},
+                },
+                "required": ["caminho"],
             },
         },
     ]
@@ -329,6 +392,118 @@ def ferramenta_pesquisar_web(consulta: str) -> str:
     return "\n".join(linhas)
 
 
+# ---------- mãos no PC (com trava de segurança) ----------
+
+PROGRAMAS = {
+    "navegador": "xdg-open https://www.google.com",
+    "chrome": "google-chrome",
+    "brave": "brave-browser",
+    "firefox": "firefox",
+    "arquivos": "nautilus",
+    "pasta": "nautilus",
+    "terminal": "gnome-terminal",
+    "vscode": "code",
+    "code": "code",
+    "calculadora": "gnome-calculator",
+    "editor": "gedit",
+    "bloco de notas": "gedit",
+    "musica": "rhythmbox",
+    "spotify": "spotify",
+    "telegram": "telegram-desktop",
+    "whatsapp": "xdg-open https://web.whatsapp.com",
+    "youtube": "xdg-open https://www.youtube.com",
+    "instagram": "xdg-open https://www.instagram.com",
+    "github": "xdg-open https://github.com",
+}
+
+
+def _caminho_seguro(caminho: str):
+    """Resolve o caminho e garante que fica dentro da pasta do usuário."""
+    casa = Path.home().resolve()
+    alvo = (casa / caminho.lstrip("~/")).resolve()
+    if casa not in alvo.parents and alvo != casa:
+        return None
+    return alvo
+
+
+def ferramenta_abrir_programa(nome: str) -> str:
+    import subprocess
+    chave = nome.lower().strip()
+    comando = PROGRAMAS.get(chave)
+    if not comando:
+        conhecidos = ", ".join(sorted(PROGRAMAS))
+        return f"Não conheço o programa '{nome}'. Conheço: {conhecidos}."
+    try:
+        subprocess.Popen(comando.split(), stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as erro:
+        return f"Não consegui abrir {nome}: {erro}"
+    return f"Abri {nome}, senhor."
+
+
+def ferramenta_listar_pasta(pasta: str) -> str:
+    alvo = _caminho_seguro(pasta)
+    if alvo is None:
+        return "Só posso olhar dentro da sua pasta de usuário, senhor."
+    if not alvo.is_dir():
+        return f"A pasta '{pasta}' não existe."
+    itens = sorted(alvo.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+    linhas = [("[pasta] " if p.is_dir() else "") + p.name for p in itens[:60]]
+    resto = f"\n... e mais {len(itens) - 60} itens." if len(itens) > 60 else ""
+    return f"{pasta} tem {len(itens)} itens:\n" + "\n".join(linhas) + resto
+
+
+def ferramenta_ler_arquivo(caminho: str) -> str:
+    alvo = _caminho_seguro(caminho)
+    if alvo is None:
+        return "Só posso ler dentro da sua pasta de usuário, senhor."
+    if not alvo.is_file():
+        return f"O arquivo '{caminho}' não existe."
+    if alvo.suffix.lower() in (".env", ".key", ".pem") or "senha" in alvo.name.lower():
+        return "Esse arquivo parece guardar segredo, senhor. Não vou ler."
+    try:
+        texto = alvo.read_text(encoding="utf-8", errors="replace")
+    except OSError as erro:
+        return f"Não consegui ler: {erro}"
+    return texto[:12000] + ("\n[...cortado...]" if len(texto) > 12000 else "")
+
+
+def ferramenta_criar_arquivo(caminho: str, conteudo: str) -> str:
+    alvo = _caminho_seguro(caminho)
+    if alvo is None:
+        return "Só posso criar dentro da sua pasta de usuário, senhor."
+    if alvo.exists():
+        return f"'{caminho}' já existe, senhor. Não sobrescrevo arquivo seu."
+    try:
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_text(conteudo, encoding="utf-8")
+    except OSError as erro:
+        return f"Não consegui criar: {erro}"
+    return f"Criei {caminho} com {len(conteudo)} caracteres, senhor."
+
+
+def ferramenta_ler_pdf(caminho: str) -> str:
+    alvo = _caminho_seguro(caminho)
+    if alvo is None:
+        return "Só posso ler dentro da sua pasta de usuário, senhor."
+    if not alvo.is_file():
+        return f"O PDF '{caminho}' não existe."
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return "Falta a biblioteca pypdf. Rode: pip install pypdf"
+    try:
+        leitor = PdfReader(str(alvo))
+        paginas = [p.extract_text() or "" for p in leitor.pages[:30]]
+    except Exception as erro:
+        return f"Não consegui ler o PDF: {erro}"
+    texto = "\n".join(paginas).strip()
+    if not texto:
+        return "O PDF não tem texto extraível (provavelmente é imagem escaneada)."
+    aviso = f" ({len(leitor.pages)} páginas, li as 30 primeiras)" if len(leitor.pages) > 30 else f" ({len(leitor.pages)} páginas)"
+    return texto[:15000] + ("\n[...cortado...]" if len(texto) > 15000 else "") + aviso
+
+
 EXECUTORES = {
     "calcular_hash": ferramenta_calcular_hash,
     "verificar_senha_vazada": ferramenta_verificar_senha_vazada,
@@ -336,6 +511,11 @@ EXECUTORES = {
     "data_hora": ferramenta_data_hora,
     "gerar_imagem": ferramenta_gerar_imagem,
     "pesquisar_web": ferramenta_pesquisar_web,
+    "abrir_programa": ferramenta_abrir_programa,
+    "listar_pasta": ferramenta_listar_pasta,
+    "ler_arquivo": ferramenta_ler_arquivo,
+    "criar_arquivo": ferramenta_criar_arquivo,
+    "ler_pdf": ferramenta_ler_pdf,
 }
 
 
@@ -419,8 +599,8 @@ def main() -> int:
 
     historico = carregar_memoria()
     voz_ligada = False
-    print("JARVIS IA v0.9 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
-    print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web.")
+    print("JARVIS IA v1.1 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
+    print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web, abrir programas, arquivos e PDF.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
     print()
