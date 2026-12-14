@@ -1,2 +1,5 @@
 requests>=2.28
 flask>=3.0
+edge-tts
+pillow
+pypdf

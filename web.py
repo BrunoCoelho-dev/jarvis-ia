@@ -115,7 +115,7 @@ PAGINA = r"""<!DOCTYPE html>
 <aside>
   <div class="logo">
     <div class="reator" id="reator"></div>
-    <div><h1>JARVIS</h1><span><span class="online">●</span> online · v1.3</span></div>
+    <div><h1>JARVIS</h1><span><span class="online">●</span> online · v1.4</span></div>
   </div>
   <nav class="menu">
     <button id="nova">✏️ Nova conversa</button>
@@ -238,7 +238,7 @@ async function mandar(msg) {
   document.getElementById('anexar').classList.remove('com-foto');
   texto.placeholder = 'Atribua uma tarefa ao JARVIS, senhor...';
   const minha = bolha('eu', msg || '(foto enviada)');
-  if (foto) {
+  if (foto && foto.url) {
     const img = document.createElement('img');
     img.src = foto.url;
     minha.appendChild(img);
@@ -313,22 +313,41 @@ arquivo.addEventListener('change', () => {
   arquivo.value = '';
 });
 const mic = document.getElementById('mic');
-const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!Reconhecimento) {
-  mic.style.display = 'none';
-} else {
-  const rec = new Reconhecimento();
-  rec.lang = 'pt-BR';
-  rec.onresult = e => {
-    mic.classList.remove('gravando');
-    mandar(e.results[0][0].transcript);
-  };
-  rec.onend = () => mic.classList.remove('gravando');
-  mic.addEventListener('click', () => {
+let gravador = null;
+let pedacos = [];
+mic.addEventListener('click', async () => {
+  if (gravador && gravador.state === 'recording') {
+    gravador.stop();
+    return;
+  }
+  try {
+    const fluxo = await navigator.mediaDevices.getUserMedia({audio: true});
+    gravador = new MediaRecorder(fluxo);
+    pedacos = [];
+    gravador.ondataavailable = e => pedacos.push(e.data);
+    gravador.onstop = () => {
+      mic.classList.remove('gravando');
+      mic.textContent = '🎤';
+      fluxo.getTracks().forEach(t => t.stop());
+      const blob = new Blob(pedacos, {type: gravador.mimeType || 'audio/webm'});
+      const leitor = new FileReader();
+      leitor.onload = () => {
+        fotoPendente = {mime: blob.type.split(';')[0],
+                        dados: leitor.result.split(',')[1], url: null};
+        mandar('🎤 (áudio)');
+      };
+      leitor.readAsDataURL(blob);
+    };
+    gravador.start();
     mic.classList.add('gravando');
-    rec.start();
-  });
-}
+    mic.textContent = '⏹️';
+    texto.placeholder = 'Gravando... clique de novo para enviar, senhor.';
+  } catch (err) {
+    texto.placeholder = 'Microfone bloqueado — permita o acesso no navegador.';
+  }
+});
+document.getElementById('esquecer').addEventListener('click', () =>
+  limpar('Memória apagada, senhor. Começamos do zero.'));
 </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v1.3 — enxerga foto/print que o senhor mandar.
+"""JARVIS IA v1.4 — ouve o senhor (áudio do microfone via Gemini).
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -647,7 +647,11 @@ def conversar(chave: str, historico: list, texto: str,
     """
     global _CHAVE_ATUAL
     _CHAVE_ATUAL = chave
-    partes = [{"text": texto or "O que você vê nesta imagem, senhor?"}]
+    padrao = "O que você vê nesta imagem, senhor?"
+    if imagem and imagem[0].startswith("audio/"):
+        padrao = ("O senhor mandou um áudio. Ouça, entenda o que ele pediu "
+                  "e responda ao pedido.")
+    partes = [{"text": texto or padrao}]
     if imagem:
         partes.append({"inlineData": {"mimeType": imagem[0], "data": imagem[1]}})
     conteudos = historico + [{"role": "user", "parts": partes}]
@@ -684,7 +688,7 @@ def main() -> int:
 
     historico = carregar_memoria()
     voz_ligada = False
-    print("JARVIS IA v1.3 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
+    print("JARVIS IA v1.4 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
     print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web, abrir programas, arquivos e PDF.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")

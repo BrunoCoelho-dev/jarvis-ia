@@ -8,15 +8,29 @@ e terminal — o mesmo núcleo nos três.
 ## O que ele faz
 
 - **Conversa com memória** — lembra das conversas anteriores entre sessões
+- **Memória de longo prazo** — aprende fatos sobre o dono conversando
+  (estudos, projetos, planos) e guarda em `fatos.json`, só no computador
+  dele, fora do GitHub; se algo mudar, o fato velho é apagado e o novo entra
 - **Ferramentas de segurança** — calcula hash (MD5/SHA-1/SHA-256/SHA-512),
   verifica se uma senha vazou (Have I Been Pwned, k-anonymity: a senha nunca
   sai do computador) e gera senhas fortes
-- **Gera imagens** — a partir de uma descrição, com prompt profissional
-  montado pelo próprio agente
-- **Fala em voz alta** — voz masculina de mordomo (edge-tts), comando `voz`
-  liga e desliga
 - **Pesquisa na web** — notícias e fatos atuais com as fontes citadas
   (DuckDuckGo, sem chave; Bing como plano B)
+- **Gera imagens** — a partir de uma descrição, com prompt profissional
+  montado pelo próprio agente e estilos prontos: **dark dourado** e
+  **dark vermelho**
+- **Fala em voz alta** — voz masculina de mordomo (edge-tts), comando `voz`
+  liga e desliga
+- **Enxerga foto e print** — pelo botão 📎 da interface web: lê print de
+  erro, foto e documento e responde sobre a imagem
+- **Ouve pelo microfone** — grava a voz na interface web e manda o áudio
+  pro Gemini entender e responder *(v1.4, em teste)*
+- **Mãos no PC, com travas** — abre programas, lista pastas, lê arquivo de
+  texto, cria arquivo novo e lê PDF (até 30 páginas). Só mexe dentro da
+  pasta do usuário, não apaga nada, não lê `.env` nem arquivo com "senha"
+  no nome e não sobrescreve arquivo que já existe
+- **Interface painel** — barra lateral, atalhos de ferramentas e cartões
+  na tela inicial, no estilo dos agentes modernos
 
 ## Como rodar
 
@@ -27,7 +41,7 @@ e terminal — o mesmo núcleo nos três.
    ```
 3. Instale as dependências e rode:
    ```bash
-   pip install requests edge-tts
+   pip install -r requirements.txt
    python3 jarvis.py        # terminal
    python3 web.py           # interface web em http://localhost:5000
    ```
@@ -36,6 +50,7 @@ Comandos no terminal: `sair` encerra, `esquecer` apaga a memória,
 `voz` liga/desliga a fala.
 
 ⚠️ Nunca suba o `.env` pro GitHub nem cole a chave em chat/print.
+A memória (`memoria.json` e `fatos.json`) também fica fora do repositório.
 
 ## Roadmap
 
@@ -47,8 +62,15 @@ Comandos no terminal: `sair` encerra, `esquecer` apaga a memória,
 - [x] Fase 6 — gerar imagem
 - [x] Fase 7 — voz de mordomo (edge-tts)
 - [x] Fase 8 — pesquisa na web com fontes
+- [x] Fase 9 — estilos prontos de imagem (dark dourado e dark vermelho)
+- [x] Fase 10 — interface gráfica estilo painel
+- [x] Fase 11 — mãos no PC + ler PDF
+- [x] Fase 12 — memória de longo prazo (fatos sobre o dono)
+- [x] Fase 13 — enxerga foto e print
+- [ ] Fase 14 — entrada por voz pelo microfone (em teste)
+- [ ] Trabalhar em etapas (tarefa grande quebrada em passos)
+- [ ] Lembretes agendados
 - [ ] Clonagem de voz local (XTTS) — pausada, pesada pro hardware atual
-- [ ] Entrada por voz (falar com o JARVIS)
 
 ---
 
