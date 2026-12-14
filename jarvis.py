@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v0.6.1 — ferramenta de gerar imagem.
+"""JARVIS IA v0.6.3 — ferramenta de gerar imagem.
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -48,7 +48,18 @@ PERSONALIDADE = (
     "tarefas: use-as sempre que o pedido envolver hash, senha vazada, "
     "gerar senha, data/hora ou gerar/criar/desenhar uma imagem, em vez de "
     "inventar o resultado. Ao gerar uma imagem, inclua na resposta o "
-    "marcador [imagem:caminho] exatamente como a ferramenta devolver."
+    "marcador [imagem:caminho] exatamente como a ferramenta devolver. "
+    "Ao chamar gerar_imagem, monte a descrição como um prompt profissional "
+    "em inglês, nesta ordem: assunto principal detalhado, ambiente/cenário, "
+    "estilo (ex.: cinematic, digital art, photorealistic), iluminação, "
+    "cores dominantes, composição e qualidade (ex.: highly detailed, 8k). "
+    "Nunca mande descrição vaga ou curta. Inclua sempre os elementos "
+    "obrigatórios do tema bem visíveis e no centro da composição — por "
+    "exemplo, maçonaria pede 'golden square and compass symbol with the "
+    "letter G prominently in the center, checkered black and white floor, "
+    "two pillars'; cibersegurança pede 'hooded hacker silhouette, glowing "
+    "red circuit lines, dark background'. Se o senhor pedir imagem para "
+    "post/story/status, use formato vertical; para capa/banner, horizontal."
 )
 
 FERRAMENTAS = [{
@@ -100,7 +111,9 @@ FERRAMENTAS = [{
                 "type": "OBJECT",
                 "properties": {
                     "descricao": {"type": "STRING",
-                                  "description": "Descrição detalhada da imagem a gerar"},
+                                  "description": "Prompt profissional em inglês, detalhado"},
+                    "formato": {"type": "STRING",
+                                "description": "quadrado (padrão), vertical ou horizontal"},
                 },
                 "required": ["descricao"],
             },
@@ -148,7 +161,7 @@ def ferramenta_data_hora() -> str:
 _CHAVE_ATUAL = ""
 
 
-def ferramenta_gerar_imagem(descricao: str) -> str:
+def ferramenta_gerar_imagem(descricao: str, formato: str = "quadrado") -> str:
     # 1) tenta o modelo de imagem do Gemini (cota gratuita bem limitada)
     corpo = {
         "contents": [{"parts": [{"text": descricao}]}],
@@ -165,9 +178,13 @@ def ferramenta_gerar_imagem(descricao: str) -> str:
                     return _salvar_imagem(base64.b64decode(dados["data"]))
     except (requests.RequestException, KeyError, IndexError, ValueError):
         pass
-    # 2) plano B gratuito, sem chave: Pollinations
+    # 2) plano B gratuito, sem chave: Pollinations (modelo Flux)
     from urllib.parse import quote
-    url = f"https://image.pollinations.ai/prompt/{quote(descricao)}?width=1024&height=1024&nologo=true"
+    tamanhos = {"vertical": (832, 1472), "horizontal": (1472, 832)}
+    largura, altura = tamanhos.get(formato, (1024, 1024))
+    semente = secrets.randbelow(999999)
+    url = (f"https://image.pollinations.ai/prompt/{quote(descricao)}"
+           f"?width={largura}&height={altura}&model=flux&seed={semente}&nologo=true")
     try:
         resp = requests.get(url, timeout=180)
         resp.raise_for_status()
@@ -272,7 +289,7 @@ def main() -> int:
         return 1
 
     historico = carregar_memoria()
-    print("JARVIS IA v0.6.1 — 'sair' encerra, 'esquecer' apaga a memória.")
+    print("JARVIS IA v0.6.3 — 'sair' encerra, 'esquecer' apaga a memória.")
     print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
