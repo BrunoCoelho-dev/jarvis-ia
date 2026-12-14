@@ -24,4 +24,4 @@ Fase 4: interface web (Flask) em http://localhost:5000 — rode python3 web.py.
 - [x] Fase 2 — memória das conversas entre sessões
 - [x] Fase 3 — ferramentas (web, hash, vazamento de senha)
 - [x] Fase 4 — interface web
-- [ ] Fase 5 — app mobile
+- [x] Fase 5 — app mobile

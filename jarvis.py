@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""JARVIS IA v0.3 — Fase 3: ferramentas.
+"""JARVIS IA v0.6.1 — ferramenta de gerar imagem.
 
-O JARVIS agora FAZ coisas, não só conversa:
+O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
 - verificar_senha_vazada: consulta Have I Been Pwned (k-anonymity,
   a senha nunca sai do computador)
 - gerar_senha: senha forte aleatória
 - data_hora: data e hora atuais
+- gerar_imagem: cria uma imagem a partir de uma descrição
+  (salva em imagens/ e devolve o marcador [imagem:caminho])
 
 Uso:
     python3 jarvis.py
@@ -14,6 +16,7 @@ Uso:
 Comandos: 'sair' encerra, 'esquecer' apaga a memória.
 Chave da API no .env (GEMINI_API_KEY=...), nunca no chat/GitHub.
 """
+import base64
 import hashlib
 import json
 import os
@@ -26,8 +29,13 @@ from pathlib import Path
 import requests
 
 MODELO = "gemini-3.5-flash-lite"
+MODELO_IMAGEM = "gemini-2.5-flash-image"
 URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent"
-ARQUIVO_MEMORIA = Path(__file__).parent / "memoria.json"
+URL_IMAGEM = (f"https://generativelanguage.googleapis.com/v1beta/models/"
+              f"{MODELO_IMAGEM}:generateContent")
+# No celular, o app aponta JARVIS_HOME para a pasta privada dele.
+BASE_DIR = Path(os.environ.get("JARVIS_HOME", Path(__file__).parent))
+ARQUIVO_MEMORIA = BASE_DIR / "memoria.json"
 LIMITE_MENSAGENS = 40
 
 PERSONALIDADE = (
@@ -38,7 +46,9 @@ PERSONALIDADE = (
     "Seja honesto quando não souber algo. "
     "Você tem memória das conversas anteriores e ferramentas para executar "
     "tarefas: use-as sempre que o pedido envolver hash, senha vazada, "
-    "gerar senha ou data/hora, em vez de inventar o resultado."
+    "gerar senha, data/hora ou gerar/criar/desenhar uma imagem, em vez de "
+    "inventar o resultado. Ao gerar uma imagem, inclua na resposta o "
+    "marcador [imagem:caminho] exatamente como a ferramenta devolver."
 )
 
 FERRAMENTAS = [{
@@ -83,6 +93,18 @@ FERRAMENTAS = [{
             "description": "Retorna a data e a hora atuais do computador.",
             "parameters": {"type": "OBJECT", "properties": {}},
         },
+        {
+            "name": "gerar_imagem",
+            "description": "Gera uma imagem a partir de uma descrição detalhada.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "descricao": {"type": "STRING",
+                                  "description": "Descrição detalhada da imagem a gerar"},
+                },
+                "required": ["descricao"],
+            },
+        },
     ]
 }]
 
@@ -123,18 +145,58 @@ def ferramenta_data_hora() -> str:
     return datetime.now().strftime("%d/%m/%Y %H:%M:%S")
 
 
+_CHAVE_ATUAL = ""
+
+
+def ferramenta_gerar_imagem(descricao: str) -> str:
+    # 1) tenta o modelo de imagem do Gemini (cota gratuita bem limitada)
+    corpo = {
+        "contents": [{"parts": [{"text": descricao}]}],
+        "generationConfig": {"responseModalities": ["IMAGE"]},
+    }
+    try:
+        resp = requests.post(URL_IMAGEM, params={"key": _CHAVE_ATUAL},
+                             json=corpo, timeout=120)
+        if resp.status_code == 200:
+            partes = resp.json()["candidates"][0]["content"]["parts"]
+            for parte in partes:
+                dados = parte.get("inlineData") or parte.get("inline_data")
+                if dados and dados.get("data"):
+                    return _salvar_imagem(base64.b64decode(dados["data"]))
+    except (requests.RequestException, KeyError, IndexError, ValueError):
+        pass
+    # 2) plano B gratuito, sem chave: Pollinations
+    from urllib.parse import quote
+    url = f"https://image.pollinations.ai/prompt/{quote(descricao)}?width=1024&height=1024&nologo=true"
+    try:
+        resp = requests.get(url, timeout=180)
+        resp.raise_for_status()
+    except requests.RequestException as erro:
+        return f"Não consegui gerar a imagem (Gemini sem cota e plano B falhou): {erro}"
+    return _salvar_imagem(resp.content)
+
+
+def _salvar_imagem(dados: bytes) -> str:
+    pasta = BASE_DIR / "imagens"
+    pasta.mkdir(exist_ok=True)
+    nome = datetime.now().strftime("img-%Y%m%d-%H%M%S.png")
+    (pasta / nome).write_bytes(dados)
+    return f"[imagem:imagens/{nome}]"
+
+
 EXECUTORES = {
     "calcular_hash": ferramenta_calcular_hash,
     "verificar_senha_vazada": ferramenta_verificar_senha_vazada,
     "gerar_senha": ferramenta_gerar_senha,
     "data_hora": ferramenta_data_hora,
+    "gerar_imagem": ferramenta_gerar_imagem,
 }
 
 
 # ---------- núcleo ----------
 
 def carregar_chave() -> str:
-    env = Path(__file__).parent / ".env"
+    env = BASE_DIR / ".env"
     if env.exists():
         for linha in env.read_text(encoding="utf-8").splitlines():
             linha = linha.strip()
@@ -175,6 +237,8 @@ def chamar_modelo(chave: str, conteudos: list) -> dict:
 
 def conversar(chave: str, historico: list, texto: str) -> str:
     """Manda a mensagem, executa ferramentas se o JARVIS pedir, devolve a resposta."""
+    global _CHAVE_ATUAL
+    _CHAVE_ATUAL = chave
     conteudos = historico + [{"role": "user", "parts": [{"text": texto}]}]
     for _ in range(5):  # no máximo 5 rodadas de ferramenta por mensagem
         dados = chamar_modelo(chave, conteudos)
@@ -208,8 +272,8 @@ def main() -> int:
         return 1
 
     historico = carregar_memoria()
-    print("JARVIS IA v0.3 — 'sair' encerra, 'esquecer' apaga a memória.")
-    print("Ferramentas: hash, senha vazada, gerar senha, data/hora.")
+    print("JARVIS IA v0.6.1 — 'sair' encerra, 'esquecer' apaga a memória.")
+    print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
     print()

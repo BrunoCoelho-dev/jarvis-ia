@@ -7,7 +7,7 @@ Depois abra http://localhost:5000 no navegador.
 
 Reaproveita o cérebro do jarvis.py (personalidade, memória e ferramentas).
 """
-from flask import Flask, jsonify, request
+from flask import Flask, abort, jsonify, request, send_from_directory
 
 import jarvis
 
@@ -15,7 +15,7 @@ app = Flask(__name__)
 CHAVE = jarvis.carregar_chave()
 historico = jarvis.carregar_memoria()
 
-PAGINA = """<!DOCTYPE html>
+PAGINA = r"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -70,11 +70,27 @@ const form = document.getElementById('form');
 const texto = document.getElementById('texto');
 const enviar = document.getElementById('enviar');
 
+function preencher(d, msg) {
+  // troca o marcador [imagem:imagens/x.png] pela imagem de verdade
+  const partes = msg.split(/(\[imagem:[^\]]+\])/);
+  partes.forEach(p => {
+    const m = p.match(/^\[imagem:(imagens\/[\w.\-]+)\]$/);
+    if (m) {
+      const img = document.createElement('img');
+      img.src = '/' + m[1];
+      img.style.cssText = 'max-width:100%;border-radius:12px;margin-top:8px;display:block';
+      d.appendChild(img);
+    } else if (p) {
+      d.appendChild(document.createTextNode(p));
+    }
+  });
+}
+
 function bolha(quem, msg) {
   const d = document.createElement('div');
   d.className = 'bolha ' + quem;
   if (quem === 'jarvis') d.innerHTML = '<b>JARVIS</b>';
-  d.appendChild(document.createTextNode(msg));
+  preencher(d, msg);
   chat.appendChild(d);
   chat.scrollTop = chat.scrollHeight;
   return d;
@@ -99,7 +115,8 @@ form.addEventListener('submit', async e => {
       body: JSON.stringify({mensagem: msg})
     });
     const d = await r.json();
-    pensando.childNodes[1].textContent = d.resposta;
+    pensando.removeChild(pensando.childNodes[1]);
+    preencher(pensando, d.resposta);
   } catch (err) {
     pensando.childNodes[1].textContent = '[erro de conexão com o servidor]';
   }
@@ -144,6 +161,13 @@ def api_chat():
     historico.append({"role": "model", "parts": [{"text": resposta}]})
     jarvis.salvar_memoria(historico)
     return jsonify({"resposta": resposta})
+
+
+@app.route("/imagens/<nome>")
+def imagem(nome):
+    if "/" in nome or ".." in nome:
+        abort(404)
+    return send_from_directory(jarvis.BASE_DIR / "imagens", nome)
 
 
 @app.route("/api/esquecer", methods=["POST"])
