@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v1.1 — mãos no PC (abrir programas, arquivos) e ler PDF.
+"""JARVIS IA v1.2 — memória própria de longo prazo (fatos.json).
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -14,6 +14,8 @@ O JARVIS FAZ coisas, não só conversa:
 - abrir_programa / listar_pasta / ler_arquivo / criar_arquivo:
   mãos no PC (só dentro da pasta do usuário, sem apagar nada)
 - ler_pdf: extrai o texto de um PDF para o JARVIS resumir/explicar
+- lembrar / esquecer_fato: memória de longo prazo do JARVIS
+  (fatos sobre o senhor guardados em fatos.json, entre sessões)
 
 Uso:
     python3 jarvis.py
@@ -76,7 +78,13 @@ PERSONALIDADE = (
     "Você também tem mãos no computador do senhor: abrir programas, listar "
     "pastas, ler arquivos de texto e PDF e criar arquivos — use as "
     "ferramentas para isso em vez de dizer que não consegue. Nunca apague "
-    "nada e nunca rode comandos por conta própria."
+    "nada e nunca rode comandos por conta própria. "
+    "Você tem memória de longo prazo: sempre que o senhor contar algo "
+    "importante sobre ele (nome, trabalho, estudos, projetos, gostos, "
+    "decisões, planos), chame a ferramenta lembrar para guardar. "
+    "Use o que você já sabe dele nas respostas, com naturalidade, "
+    "sem ficar recitando a lista. Se ele corrigir algo, guarde a "
+    "versão nova e apague a antiga com esquecer_fato."
 )
 
 FERRAMENTAS = [{
@@ -202,6 +210,28 @@ FERRAMENTAS = [{
                     "caminho": {"type": "STRING", "description": "Caminho do PDF a partir da pasta do usuário, ex.: Downloads/livro.pdf"},
                 },
                 "required": ["caminho"],
+            },
+        },
+        {
+            "name": "lembrar",
+            "description": "Guarda um fato importante sobre o senhor na memória de longo prazo (nome, trabalho, estudos, projetos, gostos, decisões, planos).",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "fato": {"type": "STRING", "description": "O fato, curto e claro, ex.: 'Estuda Sistemas de Informação na Anhanguera'"},
+                },
+                "required": ["fato"],
+            },
+        },
+        {
+            "name": "esquecer_fato",
+            "description": "Apaga da memória de longo prazo os fatos que contêm o trecho informado (para corrigir informação velha).",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "trecho": {"type": "STRING", "description": "Trecho do fato a apagar"},
+                },
+                "required": ["trecho"],
             },
         },
     ]
@@ -504,6 +534,47 @@ def ferramenta_ler_pdf(caminho: str) -> str:
     return texto[:15000] + ("\n[...cortado...]" if len(texto) > 15000 else "") + aviso
 
 
+# ---------- memória de longo prazo (fatos sobre o senhor) ----------
+
+ARQUIVO_FATOS = BASE_DIR / "fatos.json"
+
+
+def carregar_fatos() -> list:
+    if ARQUIVO_FATOS.exists():
+        try:
+            dados = json.loads(ARQUIVO_FATOS.read_text(encoding="utf-8"))
+            if isinstance(dados, list):
+                return [str(f) for f in dados]
+        except (json.JSONDecodeError, OSError):
+            pass
+    return []
+
+
+def _salvar_fatos(fatos: list) -> None:
+    ARQUIVO_FATOS.write_text(
+        json.dumps(fatos, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def ferramenta_lembrar(fato: str) -> str:
+    fato = fato.strip()
+    fatos = carregar_fatos()
+    if any(f.lower() == fato.lower() for f in fatos):
+        return "Isso eu já sabia, senhor."
+    fatos.append(fato)
+    _salvar_fatos(fatos)
+    return f"Guardado na memória, senhor: {fato}"
+
+
+def ferramenta_esquecer_fato(trecho: str) -> str:
+    fatos = carregar_fatos()
+    restantes = [f for f in fatos if trecho.lower() not in f.lower()]
+    apagados = len(fatos) - len(restantes)
+    _salvar_fatos(restantes)
+    if not apagados:
+        return "Não achei esse fato na minha memória, senhor."
+    return f"Apaguei {apagados} fato(s) da memória, senhor."
+
+
 EXECUTORES = {
     "calcular_hash": ferramenta_calcular_hash,
     "verificar_senha_vazada": ferramenta_verificar_senha_vazada,
@@ -516,6 +587,8 @@ EXECUTORES = {
     "ler_arquivo": ferramenta_ler_arquivo,
     "criar_arquivo": ferramenta_criar_arquivo,
     "ler_pdf": ferramenta_ler_pdf,
+    "lembrar": ferramenta_lembrar,
+    "esquecer_fato": ferramenta_esquecer_fato,
 }
 
 
@@ -550,8 +623,13 @@ def salvar_memoria(historico: list) -> None:
 
 
 def chamar_modelo(chave: str, conteudos: list) -> dict:
+    fatos = carregar_fatos()
+    memoria = ""
+    if fatos:
+        memoria = ("\n\nO que você já sabe sobre o senhor (sua memória de "
+                   "longo prazo):\n- " + "\n- ".join(fatos))
     corpo = {
-        "system_instruction": {"parts": [{"text": PERSONALIDADE}]},
+        "system_instruction": {"parts": [{"text": PERSONALIDADE + memoria}]},
         "contents": conteudos,
         "tools": FERRAMENTAS,
     }
@@ -599,7 +677,7 @@ def main() -> int:
 
     historico = carregar_memoria()
     voz_ligada = False
-    print("JARVIS IA v1.1 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
+    print("JARVIS IA v1.2 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
     print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web, abrir programas, arquivos e PDF.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
