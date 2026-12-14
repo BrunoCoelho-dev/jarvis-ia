@@ -24,7 +24,13 @@ e terminal — o mesmo núcleo nos três.
 - **Enxerga foto e print** — pelo botão 📎 da interface web: lê print de
   erro, foto e documento e responde sobre a imagem
 - **Ouve pelo microfone** — grava a voz na interface web e manda o áudio
-  pro Gemini entender e responder *(v1.4, em teste)*
+  pro Gemini entender e responder
+- **Trabalha em etapas** — em tarefa grande, apresenta o plano numerado,
+  executa um passo de cada vez registrando o progresso e entrega o
+  resultado com resumo do que foi feito
+- **Lembretes agendados** — "me lembra às 18h de postar o Reels": agenda
+  em linguagem normal e avisa na hora na conversa (com notificação do
+  navegador e voz, se estiverem ligadas) *(v1.6, em teste)*
 - **Mãos no PC, com travas** — abre programas, lista pastas, lê arquivo de
   texto, cria arquivo novo e lê PDF (até 30 páginas). Só mexe dentro da
   pasta do usuário, não apaga nada, não lê `.env` nem arquivo com "senha"
@@ -67,9 +73,9 @@ A memória (`memoria.json` e `fatos.json`) também fica fora do repositório.
 - [x] Fase 11 — mãos no PC + ler PDF
 - [x] Fase 12 — memória de longo prazo (fatos sobre o dono)
 - [x] Fase 13 — enxerga foto e print
-- [ ] Fase 14 — entrada por voz pelo microfone (em teste)
-- [ ] Trabalhar em etapas (tarefa grande quebrada em passos)
-- [ ] Lembretes agendados
+- [x] Fase 14 — entrada por voz pelo microfone
+- [x] Fase 15 — trabalhar em etapas (tarefa grande quebrada em passos)
+- [ ] Fase 16 — lembretes agendados (em teste)
 - [ ] Clonagem de voz local (XTTS) — pausada, pesada pro hardware atual
 
 ---
