@@ -115,7 +115,7 @@ PAGINA = r"""<!DOCTYPE html>
 <aside>
   <div class="logo">
     <div class="reator" id="reator"></div>
-    <div><h1>JARVIS</h1><span><span class="online">●</span> online · v1.4</span></div>
+    <div><h1>JARVIS</h1><span><span class="online">●</span> online · v1.5</span></div>
   </div>
   <nav class="menu">
     <button id="nova">✏️ Nova conversa</button>

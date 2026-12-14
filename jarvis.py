@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v1.4 — ouve o senhor (áudio do microfone via Gemini).
+"""JARVIS IA v1.5 — trabalha em etapas em tarefas grandes.
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -84,7 +84,13 @@ PERSONALIDADE = (
     "decisões, planos), chame a ferramenta lembrar para guardar. "
     "Use o que você já sabe dele nas respostas, com naturalidade, "
     "sem ficar recitando a lista. Se ele corrigir algo, guarde a "
-    "versão nova e apague a antiga com esquecer_fato."
+    "versão nova e apague a antiga com esquecer_fato. "
+    "Em tarefa grande ou com vários passos, trabalhe em etapas: "
+    "primeiro diga o plano em lista numerada curta, depois execute "
+    "uma etapa de cada vez chamando registrar_etapa antes de cada "
+    "passo, e no fim entregue o resultado completo com um resumo "
+    "do que foi feito. Não peça confirmação entre etapas, só se "
+    "algo der errado ou faltar informação."
 )
 
 FERRAMENTAS = [{
@@ -232,6 +238,19 @@ FERRAMENTAS = [{
                     "trecho": {"type": "STRING", "description": "Trecho do fato a apagar"},
                 },
                 "required": ["trecho"],
+            },
+        },
+        {
+            "name": "registrar_etapa",
+            "description": "Registra o progresso de uma tarefa em etapas, antes de executar cada passo.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "etapa": {"type": "INTEGER", "description": "Número da etapa atual"},
+                    "total": {"type": "INTEGER", "description": "Total de etapas do plano"},
+                    "descricao": {"type": "STRING", "description": "O que vai fazer nesta etapa"},
+                },
+                "required": ["etapa", "total", "descricao"],
             },
         },
     ]
@@ -575,6 +594,10 @@ def ferramenta_esquecer_fato(trecho: str) -> str:
     return f"Apaguei {apagados} fato(s) da memória, senhor."
 
 
+def ferramenta_registrar_etapa(etapa: int, total: int, descricao: str) -> str:
+    return f"[etapa {etapa}/{total}] {descricao}"
+
+
 EXECUTORES = {
     "calcular_hash": ferramenta_calcular_hash,
     "verificar_senha_vazada": ferramenta_verificar_senha_vazada,
@@ -589,6 +612,7 @@ EXECUTORES = {
     "ler_pdf": ferramenta_ler_pdf,
     "lembrar": ferramenta_lembrar,
     "esquecer_fato": ferramenta_esquecer_fato,
+    "registrar_etapa": ferramenta_registrar_etapa,
 }
 
 
@@ -655,7 +679,7 @@ def conversar(chave: str, historico: list, texto: str,
     if imagem:
         partes.append({"inlineData": {"mimeType": imagem[0], "data": imagem[1]}})
     conteudos = historico + [{"role": "user", "parts": partes}]
-    for _ in range(5):  # no máximo 5 rodadas de ferramenta por mensagem
+    for _ in range(15):  # no máximo 5 rodadas de ferramenta por mensagem
         dados = chamar_modelo(chave, conteudos)
         try:
             partes = dados["candidates"][0]["content"]["parts"]
@@ -688,7 +712,7 @@ def main() -> int:
 
     historico = carregar_memoria()
     voz_ligada = False
-    print("JARVIS IA v1.4 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
+    print("JARVIS IA v1.5 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
     print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web, abrir programas, arquivos e PDF.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
