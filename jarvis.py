@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JARVIS IA v0.6.3 — ferramenta de gerar imagem.
+"""JARVIS IA v0.8 — pesquisa na web com fontes.
 
 O JARVIS FAZ coisas, não só conversa:
 - calcular_hash: MD5/SHA-1/SHA-256/SHA-512 de um texto
@@ -9,6 +9,8 @@ O JARVIS FAZ coisas, não só conversa:
 - data_hora: data e hora atuais
 - gerar_imagem: cria uma imagem a partir de uma descrição
   (salva em imagens/ e devolve o marcador [imagem:caminho])
+- pesquisar_web: pesquisa na internet (DuckDuckGo, sem chave)
+  e devolve resultados com título, trecho e link da fonte
 
 Uso:
     python3 jarvis.py
@@ -20,6 +22,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import string
 import sys
@@ -46,8 +49,10 @@ PERSONALIDADE = (
     "Seja honesto quando não souber algo. Você consegue falar em voz alta: o senhor liga e desliga sua voz com o comando 'voz'. "
     "Você tem memória das conversas anteriores e ferramentas para executar "
     "tarefas: use-as sempre que o pedido envolver hash, senha vazada, "
-    "gerar senha, data/hora ou gerar/criar/desenhar uma imagem, em vez de "
-    "inventar o resultado. Ao gerar uma imagem, inclua na resposta o "
+    "gerar senha, data/hora, gerar/criar/desenhar uma imagem ou qualquer "
+    "pergunta sobre notícias, fatos atuais ou coisas que mudam com o tempo, "
+    "em vez de inventar o resultado. Ao pesquisar na web, cite as fontes "
+    "com os links na resposta. Ao gerar uma imagem, inclua na resposta o "
     "marcador [imagem:caminho] exatamente como a ferramenta devolver. "
     "Ao chamar gerar_imagem, monte a descrição como um prompt profissional "
     "em inglês, nesta ordem: assunto principal detalhado, ambiente/cenário, "
@@ -117,6 +122,17 @@ FERRAMENTAS = [{
                                 "description": "quadrado (padrão), vertical ou horizontal"},
                 },
                 "required": ["descricao"],
+            },
+        },
+        {
+            "name": "pesquisar_web",
+            "description": "Pesquisa na internet e retorna resultados com título, trecho e link. Use para notícias, fatos atuais e qualquer coisa que muda com o tempo.",
+            "parameters": {
+                "type": "OBJECT",
+                "properties": {
+                    "consulta": {"type": "STRING", "description": "Termos de pesquisa"},
+                },
+                "required": ["consulta"],
             },
         },
     ]
@@ -202,12 +218,83 @@ def _salvar_imagem(dados: bytes) -> str:
     return f"[imagem:imagens/{nome}]"
 
 
+def _pesquisar_bing(consulta: str) -> str:
+    """Plano B da pesquisa: Bing, quando o DuckDuckGo não responde."""
+    import html as html_mod
+    try:
+        resp = requests.get(
+            "https://www.bing.com/search",
+            params={"q": consulta, "setlang": "pt-BR"},
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) "
+                                   "AppleWebKit/537.36 JARVIS-IA"},
+            timeout=20,
+        )
+        resp.raise_for_status()
+    except requests.RequestException as erro:
+        return f"Não consegui pesquisar na web: {erro}"
+    blocos = re.findall(
+        r'<li class="b_algo".*?<h2[^>]*><a[^>]+href="([^"]+)"[^>]*>(.*?)</a>'
+        r'.*?<p[^>]*>(.*?)</p>', resp.text, re.S)
+    if not blocos:
+        return "A pesquisa não retornou resultados."
+    linhas = []
+    for i, (link, titulo, trecho) in enumerate(blocos[:5]):
+        titulo = html_mod.unescape(re.sub(r"<[^>]+>", "", titulo)).strip()
+        trecho = html_mod.unescape(re.sub(r"<[^>]+>", "", trecho)).strip()
+        # o Bing embrulha o link; o destino real vai em base64 no parâmetro u
+        m = re.search(r"[?&]u=a1([^&]+)", html_mod.unescape(link))
+        if m:
+            try:
+                link = base64.urlsafe_b64decode(
+                    m.group(1) + "=" * (-len(m.group(1)) % 4)).decode()
+            except (ValueError, UnicodeDecodeError):
+                pass
+        linhas.append(f"{i + 1}. {titulo}\n   {trecho}\n   Fonte: {link}")
+    return "\n".join(linhas)
+
+
+def ferramenta_pesquisar_web(consulta: str) -> str:
+    """Pesquisa no DuckDuckGo (HTML, sem chave) e devolve até 5 resultados."""
+    import html as html_mod
+    from urllib.parse import unquote
+    try:
+        resp = requests.post(
+            "https://html.duckduckgo.com/html/",
+            data={"q": consulta},
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) JARVIS-IA"},
+            timeout=20,
+        )
+        resp.raise_for_status()
+    except requests.RequestException:
+        return _pesquisar_bing(consulta)
+    titulos = re.findall(r'class="result__a" href="([^"]+)"[^>]*>(.*?)</a>',
+                         resp.text, re.S)
+    trechos = re.findall(r'class="result__snippet"[^>]*>(.*?)</a>',
+                         resp.text, re.S)
+    if not titulos:
+        return _pesquisar_bing(consulta)
+    linhas = []
+    for i, (link, titulo) in enumerate(titulos[:5]):
+        titulo = html_mod.unescape(re.sub(r"<[^>]+>", "", titulo)).strip()
+        trecho = ""
+        if i < len(trechos):
+            trecho = html_mod.unescape(
+                re.sub(r"<[^>]+>", "", trechos[i])).strip()
+        # o DuckDuckGo embrulha o link num redirecionador; desembrulha
+        m = re.search(r"uddg=([^&]+)", link)
+        if m:
+            link = unquote(m.group(1))
+        linhas.append(f"{i + 1}. {titulo}\n   {trecho}\n   Fonte: {link}")
+    return "\n".join(linhas)
+
+
 EXECUTORES = {
     "calcular_hash": ferramenta_calcular_hash,
     "verificar_senha_vazada": ferramenta_verificar_senha_vazada,
     "gerar_senha": ferramenta_gerar_senha,
     "data_hora": ferramenta_data_hora,
     "gerar_imagem": ferramenta_gerar_imagem,
+    "pesquisar_web": ferramenta_pesquisar_web,
 }
 
 
@@ -291,8 +378,8 @@ def main() -> int:
 
     historico = carregar_memoria()
     voz_ligada = False
-    print("JARVIS IA v0.7 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
-    print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem.")
+    print("JARVIS IA v0.8 — 'sair' encerra, 'esquecer' apaga a memória, 'voz' liga/desliga a fala.")
+    print("Ferramentas: hash, senha vazada, gerar senha, data/hora, gerar imagem, pesquisar na web.")
     if historico:
         print(f"(memória carregada: {len(historico)} mensagens anteriores)")
     print()
