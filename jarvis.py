@@ -798,6 +798,89 @@ def conversar(chave: str, historico: list, texto: str,
     return "[o JARVIS chamou ferramentas demais e eu interrompi]"
 
 
+def chamar_modelo_stream(chave: str, conteudos: list):
+    """Igual ao chamar_modelo, mas rende cada pedaço de texto conforme chega."""
+    fatos = carregar_fatos()
+    memoria = ""
+    if fatos:
+        memoria = ("\n\nO que você já sabe sobre o senhor (sua memória de "
+                   "longo prazo):\n- " + "\n- ".join(fatos))
+    corpo = {
+        "system_instruction": {"parts": [{"text": PERSONALIDADE + memoria}]},
+        "contents": conteudos,
+        "tools": FERRAMENTAS,
+    }
+    url = URL.replace(":generateContent", ":streamGenerateContent")
+    with requests.post(url, params={"key": chave, "alt": "sse"},
+                       json=corpo, timeout=120, stream=True) as resp:
+        if resp.status_code != 200:
+            raise RuntimeError(f"[erro {resp.status_code}] {resp.text[:300]}")
+        for linha_bytes in resp.iter_lines():
+            linha = linha_bytes.decode("utf-8", errors="replace")
+            if not linha or not linha.startswith("data: "):
+                continue
+            try:
+                dados = json.loads(linha[6:])
+                partes = dados["candidates"][0]["content"]["parts"]
+            except (json.JSONDecodeError, KeyError, IndexError):
+                continue
+            yield partes
+
+
+def conversar_stream(chave: str, historico: list, texto: str,
+                     imagem: tuple | None = None):
+    """Versão streaming do conversar: rende pedaços da resposta final.
+
+    Rodadas de ferramenta rodam inteiras (precisam do resultado completo);
+    só o texto final chega pedaço por pedaço.
+    """
+    global _CHAVE_ATUAL
+    _CHAVE_ATUAL = chave
+    padrao = "O que você vê nesta imagem, senhor?"
+    if imagem and imagem[0].startswith("audio/"):
+        padrao = ("O senhor mandou um áudio. Ouça, entenda o que ele pediu "
+                  "e responda ao pedido.")
+    partes = [{"text": texto or padrao}]
+    if imagem:
+        partes.append({"inlineData": {"mimeType": imagem[0], "data": imagem[1]}})
+    conteudos = historico + [{"role": "user", "parts": partes}]
+    for _ in range(15):
+        chamadas = []
+        ja_enviado = ""
+        for partes_resp in chamar_modelo_stream(chave, conteudos):
+            for p in partes_resp:
+                if "functionCall" in p:
+                    chamadas.append(p)
+                elif p.get("text"):
+                    # o Gemini manda o texto ACUMULADO a cada evento:
+                    # rende so a diferenca pro que ja foi
+                    acumulado = p["text"]
+                    if acumulado.startswith(ja_enviado):
+                        diferenca = acumulado[len(ja_enviado):]
+                        ja_enviado = acumulado
+                    else:
+                        diferenca = acumulado
+                        ja_enviado += acumulado
+                    if diferenca:
+                        yield diferenca
+        if not chamadas:
+            return
+        conteudos.append({"role": "model", "parts": chamadas})
+        respostas = []
+        for parte_chamada in chamadas:
+            chamada = parte_chamada["functionCall"]
+            nome = chamada.get("name", "")
+            args = chamada.get("args", {}) or {}
+            print(f"  [ferramenta: {nome}]")
+            executor = EXECUTORES.get(nome)
+            resultado = executor(**args) if executor else f"Ferramenta '{nome}' desconhecida."
+            respostas.append({
+                "functionResponse": {"name": nome, "response": {"result": resultado}}
+            })
+        conteudos.append({"role": "user", "parts": respostas})
+    yield "[o JARVIS chamou ferramentas demais e eu interrompi]"
+
+
 def main() -> int:
     chave = carregar_chave()
     if not chave or chave == "cole_sua_chave_aqui":

@@ -10,7 +10,7 @@ Novidades: reator pulsante, "digitando...", links clicáveis, negrito,
 botão de voz (o navegador fala a resposta), microfone (falar com o JARVIS),
 atalhos rápidos e baixar imagem gerada.
 """
-from flask import Flask, abort, jsonify, request, send_from_directory
+from flask import Flask, Response, abort, jsonify, request, send_from_directory
 
 import jarvis
 
@@ -304,10 +304,18 @@ async function mandar(msg) {
       signal: controleAtual.signal,
       body: JSON.stringify({mensagem: msg, imagem: foto ? {mime: foto.mime, dados: foto.dados} : null})
     });
-    const d = await r.json();
     pontos.remove();
-    preencher(pensando, d.resposta);
-    falar(d.resposta);
+    const leitor = r.body.getReader();
+    const decodificador = new TextDecoder();
+    let resposta = '';
+    while (true) {
+      const {done, value} = await leitor.read();
+      if (done) break;
+      resposta += decodificador.decode(value, {stream: true});
+      preencher(pensando, resposta);
+      chat.scrollTop = chat.scrollHeight;
+    }
+    falar(resposta);
   } catch (err) {
     pontos.remove();
     preencher(pensando, err.name === 'AbortError'
@@ -469,15 +477,24 @@ def api_chat():
     img = dados.get("imagem") or {}
     imagem = (img.get("mime", "image/png"), img["dados"]) if img.get("dados") else None
     if not mensagem and not imagem:
-        return jsonify({"resposta": "[mensagem vazia]"})
-    try:
-        resposta = jarvis.conversar(CHAVE, historico, mensagem, imagem)
-    except RuntimeError as erro:
-        resposta = str(erro)
-    historico.append({"role": "user", "parts": [{"text": mensagem or "(foto enviada)"}]})
-    historico.append({"role": "model", "parts": [{"text": resposta}]})
-    salvar_conversa()
-    return jsonify({"resposta": resposta})
+        return Response("[mensagem vazia]", mimetype="text/plain; charset=utf-8")
+
+    def gerar():
+        partes_resposta = []
+        try:
+            for pedaco in jarvis.conversar_stream(CHAVE, historico, mensagem, imagem):
+                partes_resposta.append(pedaco)
+                yield pedaco
+        except RuntimeError as erro:
+            partes_resposta.append(str(erro))
+            yield str(erro)
+        resposta = "".join(partes_resposta).strip()
+        historico.append({"role": "user", "parts": [{"text": mensagem or "(foto enviada)"}]})
+        historico.append({"role": "model", "parts": [{"text": resposta}]})
+        salvar_conversa()
+
+    return Response(gerar(), mimetype="text/plain; charset=utf-8",
+                    headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache"})
 
 
 @app.route("/imagens/<nome>")
