@@ -60,16 +60,19 @@ PERSONALIDADE = (
     "com os links na resposta. Ao gerar uma imagem, inclua na resposta o "
     "marcador [imagem:caminho] exatamente como a ferramenta devolver. "
     "Ao chamar gerar_imagem, monte a descrição como um prompt profissional "
-    "em inglês, nesta ordem: assunto principal detalhado, ambiente/cenário, "
-    "estilo (ex.: cinematic, digital art, photorealistic), iluminação, "
-    "cores dominantes, composição e qualidade (ex.: highly detailed, 8k). "
-    "Nunca mande descrição vaga ou curta. Inclua sempre os elementos "
-    "obrigatórios do tema como assunto principal, bem grandes no centro, "
-    "com o cenário desfocado atrás (detalhe pequeno em cena grande se perde) — por "
-    "exemplo, maçonaria pede 'golden square and compass symbol with the "
-    "letter G prominently in the center, checkered black and white floor, "
-    "two pillars'; cibersegurança pede 'hooded hacker silhouette, glowing "
-    "red circuit lines, dark background'. Se o senhor pedir imagem para "
+    "em inglês, curta e direta: assunto principal detalhado e grande no "
+    "centro, material e cores, iluminação. Nunca mande descrição vaga. "
+    "REGRA DE OURO: quando o tema for símbolo, emblema ou objeto único, "
+    "descreva SÓ ele, ocupando quase toda a imagem, fundo limpo e escuro "
+    "atrás — NUNCA peça cenário, templo, sala, pilares, piso, paisagem "
+    "nem ambiente, porque o modelo desenha o cenário e o símbolo some. "
+    "Exemplo maçonaria: 'a large polished golden Masonic square and "
+    "compass emblem with the letter G in the center, front view, "
+    "symmetrical, entire emblem fully visible with comfortable margins around it, not cropped, clean dark background'. "
+    "Exemplo cibersegurança: 'a large glowing red hooded hacker emblem, "
+    "front view, entire emblem fully visible with comfortable margins around it, not cropped, clean dark background'. "
+    "Só descreva cenário quando o senhor pedir uma cena ou paisagem. "
+    "Se o senhor pedir imagem para "
     "post/story/status, use formato vertical; para capa/banner, horizontal. "
     "Estilos prontos de imagem: se o tema for maçonaria, filosofia ou "
     "motivacional escuro, use estilo 'dourado'; se for cibersegurança, "
@@ -315,22 +318,32 @@ _CHAVE_ATUAL = ""
 
 ESTILOS_IMAGEM = {
     "dourado": (
-        ", dark dramatic background, glowing golden light, ancient temple "
-        "atmosphere, marble columns, cinematic chiaroscuro lighting, "
-        "gold and black color palette, epic and solemn mood, "
-        "highly detailed, 8k"
+        ", centered composition, main subject fully visible with margins, sharp and in the "
+        "foreground, polished gold emblem with crisp clean edges, clean "
+        "dark background with a soft golden glow behind the subject, "
+        "high contrast, professional emblem design, studio lighting, "
+        "ultra detailed, 8k"
     ),
     "vermelho": (
-        ", dark background, glowing red neon circuit lines, digital matrix "
-        "particles, cyberpunk hacker atmosphere, red and black color "
-        "palette, dramatic rim lighting, highly detailed, 8k"
+        ", centered composition, main subject fully visible with margins, sharp and in the "
+        "foreground, glowing red neon edges, clean dark background with "
+        "thin red circuit lines far behind the subject, high contrast, "
+        "professional emblem design, dramatic rim lighting, "
+        "ultra detailed, 8k"
     ),
 }
+
+NEGATIVO_IMAGEM = (
+    ", no text, no letters, no watermark, no deformed shapes, "
+    "no blurry details, no extra objects, no architecture, "
+    "no people, no cluttered background"
+)
 
 
 def ferramenta_gerar_imagem(descricao: str, formato: str = "quadrado",
                             estilo: str = "livre") -> str:
-    descricao = descricao + ESTILOS_IMAGEM.get((estilo or "livre").lower(), "")
+    descricao = (descricao + ESTILOS_IMAGEM.get((estilo or "livre").lower(), "")
+                 + NEGATIVO_IMAGEM)
     # 1) tenta o modelo de imagem do Gemini (cota gratuita bem limitada)
     corpo = {
         "contents": [{"parts": [{"text": descricao}]}],

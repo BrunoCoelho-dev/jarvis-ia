@@ -155,12 +155,6 @@ PAGINA = r"""<!DOCTYPE html>
     <button id="voz">🔇 Voz desligada</button>
     <div class="rotulo">Conversas</div>
     <div id="lista-conversas"></div>
-    <div class="rotulo">Ferramentas</div>
-    <button data-msg="Quais as notícias de última hora sobre ataques cibernéticos?">📰 Notícias cyber</button>
-    <button data-msg="Gera uma imagem de um símbolo maçônico no estilo dourado, vertical">✨ Imagem dourada</button>
-    <button data-msg="Gera uma imagem de um hacker no estilo vermelho, vertical">🔴 Imagem vermelha</button>
-    <button data-msg="Gera uma senha forte de 20 caracteres">🔐 Gerar senha</button>
-    <button data-msg="Que horas são agora?">🕐 Data e hora</button>
     <div class="rotulo">Memória</div>
     <button id="esquecer">🧹 Esquecer tudo</button>
   </nav>
@@ -229,16 +223,8 @@ function boasVindas() {
   d.className = 'boasvindas';
   d.id = 'boasvindas';
   d.innerHTML = '<div class="reator-grande"></div><h2>O que posso fazer por você, senhor?</h2>' +
-    '<p>Pesquise, gere imagens, verifique senhas — ou só converse.</p>' +
-    '<div class="cartoes">' +
-    '<div class="cartao" data-msg="Quais as notícias de última hora sobre ataques cibernéticos?"><span class="icone">📰</span><b>Notícias cyber de última hora</b></div>' +
-    '<div class="cartao" data-msg="Gera uma imagem de um símbolo maçônico no estilo dourado, vertical"><span class="icone">✨</span><b>Criar imagem dark dourada</b></div>' +
-    '<div class="cartao" data-msg="Gera uma imagem de um hacker no estilo vermelho, vertical"><span class="icone">🔴</span><b>Criar imagem dark vermelha</b></div>' +
-    '<div class="cartao" data-msg="Gera uma senha forte de 20 caracteres"><span class="icone">🔐</span><b>Gerar senha forte</b></div>' +
-    '</div>';
+    '<p>Pesquise, gere imagens, verifique senhas — ou só converse.</p>';
   chat.appendChild(d);
-  d.querySelectorAll('.cartao').forEach(c =>
-    c.addEventListener('click', () => mandar(c.dataset.msg)));
 }
 function bolha(quem, msg) {
   if (!comecou) {
@@ -347,8 +333,6 @@ form.addEventListener('submit', e => {
   texto.value = '';
   mandar(msg);
 });
-document.querySelectorAll('.menu button[data-msg]').forEach(b =>
-  b.addEventListener('click', () => mandar(b.dataset.msg)));
 document.getElementById('voz').addEventListener('click', function() {
   vozLigada = !vozLigada;
   this.textContent = vozLigada ? '🔊 Voz ligada' : '🔇 Voz desligada';
