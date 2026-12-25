@@ -26,14 +26,18 @@ PASTA_CONVERSAS.mkdir(exist_ok=True)
 conversa_atual = None
 
 
+titulo_atual = None
+
+
 def salvar_conversa():
     global conversa_atual
     if not historico:
         return
     if conversa_atual is None:
         conversa_atual = "conversa-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".json"
+    dados = {"titulo": titulo_atual, "mensagens": historico}
     (PASTA_CONVERSAS / conversa_atual).write_text(
-        json.dumps(historico, ensure_ascii=False), encoding="utf-8")
+        json.dumps(dados, ensure_ascii=False), encoding="utf-8")
 
 
 def listar_conversas():
@@ -41,12 +45,36 @@ def listar_conversas():
     for arquivo in sorted(PASTA_CONVERSAS.glob("*.json"), reverse=True):
         try:
             dados = json.loads(arquivo.read_text(encoding="utf-8"))
-            titulo = next((m["parts"][0].get("text", "") for m in dados
-                           if m["role"] == "user"), "Conversa")
+            if isinstance(dados, dict):
+                titulo = dados.get("titulo") or next(
+                    (m["parts"][0].get("text", "") for m in dados["mensagens"]
+                     if m["role"] == "user"), "Conversa")
+            else:  # formato antigo: lista pura de mensagens
+                titulo = next((m["parts"][0].get("text", "") for m in dados
+                               if m["role"] == "user"), "Conversa")
         except Exception:
             titulo = "Conversa"
         lista.append({"arquivo": arquivo.name, "titulo": titulo[:42]})
     return lista
+
+
+def gerar_titulo(mensagem: str, resposta: str) -> str | None:
+    """Pede ao Gemini um titulo curto pra conversa. None se falhar."""
+    try:
+        dados = jarvis.chamar_modelo(CHAVE, [{
+            "role": "user",
+            "parts": [{"text": (
+                "Crie um titulo de no maximo 5 palavras, em portugues, "
+                "sem aspas e sem ponto final, para esta conversa:\n"
+                f"Usuario: {mensagem[:300]}\nAssistente: {resposta[:300]}"
+            )}],
+        }])
+        titulo = "".join(p.get("text", "") for p in
+                         dados["candidates"][0]["content"]["parts"]).strip()
+        titulo = titulo.strip('"').splitlines()[0][:60]
+        return titulo or None
+    except Exception:
+        return None
 
 PAGINA = r"""<!DOCTYPE html>
 <html lang="pt-BR">
@@ -491,6 +519,8 @@ def api_chat():
         resposta = "".join(partes_resposta).strip()
         historico.append({"role": "user", "parts": [{"text": mensagem or "(foto enviada)"}]})
         historico.append({"role": "model", "parts": [{"text": resposta}]})
+        if titulo_atual is None and len(historico) <= 2:
+            globals()["titulo_atual"] = gerar_titulo(mensagem, resposta)
         salvar_conversa()
 
     return Response(gerar(), mimetype="text/plain; charset=utf-8",
@@ -534,8 +564,14 @@ def api_conversa_abrir():
     if "/" in nome or ".." in nome or not caminho.exists():
         abort(404)
     salvar_conversa()
+    dados = json.loads(caminho.read_text(encoding="utf-8"))
     historico.clear()
-    historico.extend(json.loads(caminho.read_text(encoding="utf-8")))
+    if isinstance(dados, dict):
+        historico.extend(dados["mensagens"])
+        globals()["titulo_atual"] = dados.get("titulo")
+    else:
+        historico.extend(dados)
+        globals()["titulo_atual"] = None
     conversa_atual = nome
     return jsonify({"ok": True})
 @app.route("/api/conversas/excluir", methods=["POST"])
