@@ -340,11 +340,28 @@ async function carregarConversas() {
   const caixa = document.getElementById('lista-conversas');
   caixa.innerHTML = '';
   lista.forEach(c => {
+    const linha = document.createElement('div');
+    linha.style.display = 'flex';
     const b = document.createElement('button');
     b.textContent = '💬 ' + c.titulo;
     b.title = c.titulo;
+    b.style.flex = '1';
+    b.style.textAlign = 'left';
     b.onclick = () => abrirConversa(c.arquivo);
-    caixa.appendChild(b);
+    const x = document.createElement('button');
+    x.textContent = '✕';
+    x.title = 'Excluir conversa';
+    x.style.width = 'auto';
+    x.onclick = async () => {
+      if (!confirm('Excluir esta conversa, senhor?')) return;
+      await fetch('/api/conversas/excluir', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({arquivo: c.arquivo})});
+      carregarConversas();
+    };
+    linha.appendChild(b);
+    linha.appendChild(x);
+    caixa.appendChild(linha);
   });
 }
 carregarConversas();
@@ -487,6 +504,20 @@ def api_conversa_abrir():
     historico.extend(json.loads(caminho.read_text(encoding="utf-8")))
     conversa_atual = nome
     return jsonify({"ok": True})
+@app.route("/api/conversas/excluir", methods=["POST"])
+def api_conversa_excluir():
+    global conversa_atual
+    nome = (request.get_json(silent=True) or {}).get("arquivo", "")
+    caminho = PASTA_CONVERSAS / nome
+    if "/" in nome or ".." in nome or not caminho.exists():
+        abort(404)
+    caminho.unlink()
+    if conversa_atual == nome:
+        conversa_atual = None
+        historico.clear()
+    return jsonify({"ok": True})
+
+
 if __name__ == "__main__":
     if not CHAVE or CHAVE == "cole_sua_chave_aqui":
         raise SystemExit("Falta a chave da API no arquivo .env")
