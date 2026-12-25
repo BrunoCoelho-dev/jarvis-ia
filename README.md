@@ -78,6 +78,8 @@ A memória (`memoria.json` e `fatos.json`) também fica fora do repositório.
 - [ ] Fase 16 — lembretes agendados (em teste)
 - [x] Fase 17 — interface v1.7: caixa de digitar que cresce (Enter envia, Shift+Enter quebra linha), reator central na tela inicial e histórico de conversas na barra lateral
 - [x] Fase 18 — interface v1.7.3: excluir conversa do histórico, botão de copiar resposta (com plano B) e parar geração
+- [x] Fase 19 — v1.8: tela limpa estilo ChatGPT e prompt de imagem sem cenário (símbolo protagonista, negativo universal)
+- [x] Fase 20 — v1.9: streaming palavra por palavra (resposta nasce na tela, acentos certos, sem repetir)
 - [ ] Clonagem de voz local (XTTS) — pausada, pesada pro hardware atual
 
 ---
