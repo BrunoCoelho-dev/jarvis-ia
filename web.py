@@ -192,6 +192,7 @@ const reator = document.getElementById('reator');
 let vozLigada = false;
 let comecou = false;
 let fotoPendente = null;  // {mime, dados, url}
+let controleAtual = null;  // AbortController da geracao atual
 
 function escapar(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -257,9 +258,20 @@ function bolha(quem, msg) {
     const copiar = document.createElement('button');
     copiar.textContent = '📋 Copiar';
     copiar.className = 'copiar';
-    copiar.onclick = () => {
-      navigator.clipboard.writeText(msg);
-      copiar.textContent = '✅ Copiado';
+    copiar.onclick = async () => {
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(msg);
+        ok = true;
+      } catch (e) {
+        const area = document.createElement('textarea');
+        area.value = msg;
+        document.body.appendChild(area);
+        area.select();
+        ok = document.execCommand('copy');
+        area.remove();
+      }
+      copiar.textContent = ok ? '✅ Copiado' : '❌ Falhou';
       setTimeout(() => copiar.textContent = '📋 Copiar', 1500);
     };
     d.appendChild(copiar);
@@ -291,7 +303,9 @@ async function mandar(msg) {
     img.src = foto.url;
     minha.appendChild(img);
   }
-  enviar.disabled = true;
+  controleAtual = new AbortController();
+  enviar.textContent = '⏹';
+  enviar.title = 'Parar geração';
   reator.classList.add('pensando');
   const pensando = bolha('jarvis', '');
   const pontos = document.createElement('span');
@@ -301,6 +315,7 @@ async function mandar(msg) {
   try {
     const r = await fetch('/api/chat', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
+      signal: controleAtual.signal,
       body: JSON.stringify({mensagem: msg, imagem: foto ? {mime: foto.mime, dados: foto.dados} : null})
     });
     const d = await r.json();
@@ -309,10 +324,14 @@ async function mandar(msg) {
     falar(d.resposta);
   } catch (err) {
     pontos.remove();
-    preencher(pensando, '[erro de conexão com o servidor]');
+    preencher(pensando, err.name === 'AbortError'
+      ? '[geração interrompida, senhor]'
+      : '[erro de conexão com o servidor]');
   }
+  controleAtual = null;
   reator.classList.remove('pensando');
-  enviar.disabled = false;
+  enviar.textContent = '↑';
+  enviar.title = 'Enviar';
   texto.focus();
   chat.scrollTop = chat.scrollHeight;
 }
@@ -322,6 +341,7 @@ fetch('/api/historico').then(r => r.json()).then(h => {
 });
 form.addEventListener('submit', e => {
   e.preventDefault();
+  if (controleAtual) { controleAtual.abort(); return; }
   const msg = texto.value.trim();
   if (!msg && !fotoPendente) return;
   texto.value = '';
