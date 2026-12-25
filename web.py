@@ -17,6 +17,36 @@ import jarvis
 app = Flask(__name__)
 CHAVE = jarvis.carregar_chave()
 historico = jarvis.carregar_memoria()
+import json
+from datetime import datetime
+from pathlib import Path
+
+PASTA_CONVERSAS = Path(__file__).parent / "conversas"
+PASTA_CONVERSAS.mkdir(exist_ok=True)
+conversa_atual = None
+
+
+def salvar_conversa():
+    global conversa_atual
+    if not historico:
+        return
+    if conversa_atual is None:
+        conversa_atual = "conversa-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".json"
+    (PASTA_CONVERSAS / conversa_atual).write_text(
+        json.dumps(historico, ensure_ascii=False), encoding="utf-8")
+
+
+def listar_conversas():
+    lista = []
+    for arquivo in sorted(PASTA_CONVERSAS.glob("*.json"), reverse=True):
+        try:
+            dados = json.loads(arquivo.read_text(encoding="utf-8"))
+            titulo = next((m["parts"][0].get("text", "") for m in dados
+                           if m["role"] == "user"), "Conversa")
+        except Exception:
+            titulo = "Conversa"
+        lista.append({"arquivo": arquivo.name, "titulo": titulo[:42]})
+    return lista
 
 PAGINA = r"""<!DOCTYPE html>
 <html lang="pt-BR">
@@ -65,6 +95,7 @@ PAGINA = r"""<!DOCTYPE html>
   .boasvindas { text-align: center; margin: auto 0; }
   .boasvindas h2 { font-size: 34px; font-weight: 600; margin-bottom: 8px; }
   .boasvindas p { color: #7d8aa0; margin-bottom: 30px; }
+  .reator-grande { width: 84px; height: 84px; margin: 0 auto 22px; border-radius: 50%; background: radial-gradient(circle, #bdf3ff 0%, #37c8f5 45%, rgba(55,200,245,.15) 72%, transparent 75%); box-shadow: 0 0 42px rgba(55,200,245,.55), inset 0 0 18px rgba(255,255,255,.65); animation: pulsar 2.4s infinite; }
   .cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
              gap: 12px; text-align: left; }
   .cartao { background: #121926; border: 1px solid #1f2939; border-radius: 16px;
@@ -97,7 +128,7 @@ PAGINA = r"""<!DOCTYPE html>
   form { display: flex; gap: 10px; align-items: center; background: #121926;
          border: 1px solid #263248; border-radius: 18px; padding: 8px 8px 8px 18px; }
   form:focus-within { border-color: #37c8f5; box-shadow: 0 0 0 3px rgba(55,200,245,.14); }
-  input { flex: 1; background: none; border: none; color: #e8ecf1;
+  #texto { flex: 1; resize: none; max-height: 160px; overflow-y: auto; font-family: inherit; background: none; border: none; color: #e8ecf1;
           font-size: 16px; outline: none; padding: 10px 0; }
   button.enviar { background: #37c8f5; color: #04222f; border: none; font-weight: 700;
                   width: 42px; height: 42px; border-radius: 50%; cursor: pointer; font-size: 18px; }
@@ -120,6 +151,8 @@ PAGINA = r"""<!DOCTYPE html>
   <nav class="menu">
     <button id="nova">✏️ Nova conversa</button>
     <button id="voz">🔇 Voz desligada</button>
+    <div class="rotulo">Conversas</div>
+    <div id="lista-conversas"></div>
     <div class="rotulo">Ferramentas</div>
     <button data-msg="Quais as notícias de última hora sobre ataques cibernéticos?">📰 Notícias cyber</button>
     <button data-msg="Gera uma imagem de um símbolo maçônico no estilo dourado, vertical">✨ Imagem dourada</button>
@@ -140,7 +173,7 @@ PAGINA = r"""<!DOCTYPE html>
     <form id="form">
       <button type="button" id="anexar" title="Mandar foto ou print">📎</button>
       <input type="file" id="arquivo" accept="image/*" hidden>
-      <input id="texto" placeholder="Atribua uma tarefa ao JARVIS, senhor..." autocomplete="off" autofocus>
+      <textarea id="texto" placeholder="Atribua uma tarefa ao JARVIS, senhor..." rows="1" autofocus></textarea>
       <button type="button" id="mic" title="Falar com o JARVIS">🎤</button>
       <button class="enviar" id="enviar" title="Enviar">↑</button>
     </form>
@@ -150,6 +183,8 @@ PAGINA = r"""<!DOCTYPE html>
 const chat = document.getElementById('chat');
 const form = document.getElementById('form');
 const texto = document.getElementById('texto');
+texto.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+texto.addEventListener("input", () => { texto.style.height = "auto"; texto.style.height = texto.scrollHeight + "px"; });
 const enviar = document.getElementById('enviar');
 const reator = document.getElementById('reator');
 let vozLigada = false;
@@ -190,7 +225,7 @@ function boasVindas() {
   const d = document.createElement('div');
   d.className = 'boasvindas';
   d.id = 'boasvindas';
-  d.innerHTML = '<h2>O que posso fazer por você, senhor?</h2>' +
+  d.innerHTML = '<div class="reator-grande"></div><h2>O que posso fazer por você, senhor?</h2>' +
     '<p>Pesquise, gere imagens, verifique senhas — ou só converse.</p>' +
     '<div class="cartoes">' +
     '<div class="cartao" data-msg="Quais as notícias de última hora sobre ataques cibernéticos?"><span class="icone">📰</span><b>Notícias cyber de última hora</b></div>' +
@@ -287,6 +322,32 @@ document.getElementById('voz').addEventListener('click', function() {
   if (vozLigada) falar('Voz ligada, senhor. A seu dispor.');
   else speechSynthesis.cancel();
 });
+async function novaConversa() {
+  await fetch('/api/conversas/nova', {method: 'POST'});
+  chat.innerHTML = '';
+  comecou = false;
+  boasVindas();
+  carregarConversas();
+}
+async function abrirConversa(arquivo) {
+  await fetch('/api/conversas/abrir', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({arquivo})});
+  location.reload();
+}
+async function carregarConversas() {
+  const lista = await (await fetch('/api/conversas')).json();
+  const caixa = document.getElementById('lista-conversas');
+  caixa.innerHTML = '';
+  lista.forEach(c => {
+    const b = document.createElement('button');
+    b.textContent = '💬 ' + c.titulo;
+    b.title = c.titulo;
+    b.onclick = () => abrirConversa(c.arquivo);
+    caixa.appendChild(b);
+  });
+}
+carregarConversas();
 async function limpar(msg) {
   await fetch('/api/esquecer', {method: 'POST'});
   chat.innerHTML = '';
@@ -294,7 +355,7 @@ async function limpar(msg) {
   boasVindas();
   if (msg) bolha('jarvis', msg);
 }
-document.getElementById('nova').addEventListener('click', () => limpar());
+document.getElementById('nova').addEventListener('click', () => novaConversa());
 document.getElementById('esquecer').addEventListener('click', () =>
   limpar('Memória apagada, senhor. Começamos do zero.'));
 const arquivo = document.getElementById('arquivo');
@@ -381,7 +442,7 @@ def api_chat():
         resposta = str(erro)
     historico.append({"role": "user", "parts": [{"text": mensagem or "(foto enviada)"}]})
     historico.append({"role": "model", "parts": [{"text": resposta}]})
-    jarvis.salvar_memoria(historico)
+    salvar_conversa()
     return jsonify({"resposta": resposta})
 
 
@@ -400,6 +461,32 @@ def api_esquecer():
     return jsonify({"ok": True})
 
 
+@app.route("/api/conversas")
+def api_conversas():
+    return jsonify(listar_conversas())
+
+
+@app.route("/api/conversas/nova", methods=["POST"])
+def api_conversa_nova():
+    global conversa_atual
+    salvar_conversa()
+    historico.clear()
+    conversa_atual = None
+    return jsonify({"ok": True})
+
+
+@app.route("/api/conversas/abrir", methods=["POST"])
+def api_conversa_abrir():
+    global conversa_atual
+    nome = (request.get_json(silent=True) or {}).get("arquivo", "")
+    caminho = PASTA_CONVERSAS / nome
+    if "/" in nome or ".." in nome or not caminho.exists():
+        abort(404)
+    salvar_conversa()
+    historico.clear()
+    historico.extend(json.loads(caminho.read_text(encoding="utf-8")))
+    conversa_atual = nome
+    return jsonify({"ok": True})
 if __name__ == "__main__":
     if not CHAVE or CHAVE == "cole_sua_chave_aqui":
         raise SystemExit("Falta a chave da API no arquivo .env")
