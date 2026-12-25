@@ -140,6 +140,8 @@ PAGINA = r"""<!DOCTYPE html>
          cursor: pointer; padding: 6px; }
   #mic.gravando { color: #ff5252; animation: pulsar 1s infinite; }
   @media (max-width: 720px) { aside { display: none; } .boasvindas h2 { font-size: 26px; } }
+  .copiar { background: none; border: 1px solid #26314a; color: #8fa3c0; border-radius: 8px; padding: 3px 10px; font-size: 12px; cursor: pointer; margin-top: 8px; }
+  .copiar:hover { color: #fff; border-color: #3d5a80; }
 </style>
 </head>
 <body>
@@ -251,6 +253,17 @@ function bolha(quem, msg) {
     d.appendChild(b);
   }
   preencher(d, msg);
+  if (quem === 'jarvis') {
+    const copiar = document.createElement('button');
+    copiar.textContent = '📋 Copiar';
+    copiar.className = 'copiar';
+    copiar.onclick = () => {
+      navigator.clipboard.writeText(msg);
+      copiar.textContent = '✅ Copiado';
+      setTimeout(() => copiar.textContent = '📋 Copiar', 1500);
+    };
+    d.appendChild(copiar);
+  }
   chat.appendChild(d);
   chat.scrollTop = chat.scrollHeight;
   return d;
