@@ -76,6 +76,7 @@ A memória (`memoria.json` e `fatos.json`) também fica fora do repositório.
 - [x] Fase 14 — entrada por voz pelo microfone
 - [x] Fase 15 — trabalhar em etapas (tarefa grande quebrada em passos)
 - [ ] Fase 16 — lembretes agendados (em teste)
+- [x] Fase 17 — interface v1.7: caixa de digitar que cresce (Enter envia, Shift+Enter quebra linha), reator central na tela inicial e histórico de conversas na barra lateral
 - [ ] Clonagem de voz local (XTTS) — pausada, pesada pro hardware atual
 
 ---
